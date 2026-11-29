@@ -109,6 +109,7 @@ docker compose up -d --build
 - Migrationen laufen beim Start des App-Containers automatisch.
 - Der Super-Admin aus `DEFAULT_ADMIN_EMAIL` / `DEFAULT_ADMIN_PASSWORD` (mind. 12 Zeichen) wird beim ersten Start angelegt. Er meldet sich auf `admin.<BASE_DOMAIN>` an und muss dort zuerst einen zweiten Faktor einrichten. Das Passwort aus `.env` gilt nur als Startwert. Zum Zurücksetzen einmalig `DEFAULT_ADMIN_RESET_PASSWORD=true` setzen und neu starten.
 - `APP_SECRET` (mind. 32 Zeichen, z. B. `openssl rand -base64 48`) verschlüsselt die Zwei-Faktor-Schlüssel. Nach dem ersten Start nicht mehr ändern.
+- **Automatischer Deploy:** Nach jedem grünen Merge auf `main` kann GitHub Actions die neue Version per SSH selbst ausrollen (`scripts/deploy.sh` mit eingeschränktem Deploy-Schlüssel). Einrichtung: [docs/deployment.md](docs/deployment.md).
 - **Updates mit fertigem Image (empfohlen für kleine Server):** Nach jedem grünen CI-Lauf auf `main` baut GitHub Actions das Image und legt es als `ghcr.io/jessehaemmerle/vereinsplattform:latest` in die GitHub Container Registry. Der Server baut dann nichts mehr:
   ```bash
   # einmalig: Token unter GitHub → Settings → Developer settings → Personal access tokens (classic), nur Recht „read:packages“
