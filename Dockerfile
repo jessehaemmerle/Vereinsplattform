@@ -19,8 +19,12 @@ COPY . .
 # Type checking happens in CI; skipping it here saves time and memory on small servers.
 # Re-enable with: docker compose build --build-arg TYPECHECK=1
 ARG TYPECHECK=0
+# One build worker keeps the peak at about 1.2 GB instead of 1.5+ GB – enough for a 2 GB server
+# that keeps running database and app while building. More: --build-arg BUILD_WORKERS=3
+ARG BUILD_WORKERS=1
 RUN --mount=type=cache,target=/app/.next/cache \
-    npx prisma generate && NEXT_SKIP_TYPECHECK=$([ "$TYPECHECK" = "1" ] && echo 0 || echo 1) npm run build
+    npx prisma generate \
+    && NEXT_SKIP_TYPECHECK=$([ "$TYPECHECK" = "1" ] && echo 0 || echo 1) NEXT_BUILD_CPUS=$BUILD_WORKERS npm run build
 
 FROM base AS runner
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 UPLOAD_DIR=/data/uploads

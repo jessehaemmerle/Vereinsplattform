@@ -109,8 +109,21 @@ docker compose up -d --build
 - Migrationen laufen beim Start des App-Containers automatisch.
 - Der Super-Admin aus `DEFAULT_ADMIN_EMAIL` / `DEFAULT_ADMIN_PASSWORD` (mind. 12 Zeichen) wird beim ersten Start angelegt. Er meldet sich auf `admin.<BASE_DOMAIN>` an und muss dort zuerst einen zweiten Faktor einrichten. Das Passwort aus `.env` gilt nur als Startwert. Zum Zurücksetzen einmalig `DEFAULT_ADMIN_RESET_PASSWORD=true` setzen und neu starten.
 - `APP_SECRET` (mind. 32 Zeichen, z. B. `openssl rand -base64 48`) verschlüsselt die Zwei-Faktor-Schlüssel. Nach dem ersten Start nicht mehr ändern.
-- **Updates:** `git pull && docker compose up -d --build`. Abhängigkeiten werden nur neu installiert, wenn sich `package.json`/`package-lock.json` ändern; npm-Downloads und der Next.js-Build-Cache bleiben zwischen den Builds erhalten (BuildKit, Standard bei aktuellem Docker). Deshalb **nicht** mit `--no-cache` bauen und den Build-Cache nicht mit `docker builder prune` leeren. Die Typprüfung läuft in der CI statt im Docker-Build; einschalten mit `docker compose build --build-arg TYPECHECK=1`.
-- **Kleine Server:** `next build` braucht etwa 1,5 GB Arbeitsspeicher. Mit weniger RAM ohne Swap wird der Build sehr langsam oder bricht ab – dann eine Swap-Datei (2 GB) anlegen.
+- **Updates mit fertigem Image (empfohlen für kleine Server):** Nach jedem grünen CI-Lauf auf `main` baut GitHub Actions das Image und legt es als `ghcr.io/jessehaemmerle/vereinsplattform:latest` in die GitHub Container Registry. Der Server baut dann nichts mehr:
+  ```bash
+  # einmalig: Token unter GitHub → Settings → Developer settings → Personal access tokens (classic), nur Recht „read:packages“
+  echo <TOKEN> | docker login ghcr.io -u <github-benutzer> --password-stdin
+  # jedes Update
+  git pull && docker compose pull app && docker compose up -d
+  ```
+  Ist das Paket auf GitHub öffentlich gestellt, entfällt der Login. Ein anderes Image (z. B. aus einem Fork) über `APP_IMAGE` in `.env`. Das Image ist für `linux/amd64` gebaut; ARM-Server bauen selbst.
+- **Updates mit Build auf dem Server:** `git pull && docker compose up -d --build`. Abhängigkeiten werden nur neu installiert, wenn sich `package.json`/`package-lock.json` ändern; npm-Downloads und der Next.js-Build-Cache bleiben zwischen den Builds erhalten (BuildKit, Standard bei aktuellem Docker). Deshalb **nicht** mit `--no-cache` bauen und den Build-Cache nicht mit `docker builder prune` leeren. Die Typprüfung läuft in der CI statt im Docker-Build (einschalten: `--build-arg TYPECHECK=1`).
+- **Arbeitsspeicher beim Bauen:** Der Build läuft mit einem Worker und braucht so etwa 1,2 GB; Datenbank, Caddy und die laufende App brauchen nebenher rund 0,7 GB. Auf einem Server mit 2 GB ist das knapp, deshalb eine Swap-Datei anlegen:
+  ```bash
+  sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+  ```
+  Auf größeren Maschinen geht es mit mehr Workern schneller: `docker compose build --build-arg BUILD_WORKERS=3`.
 - Der App-Container hat keinen eigenen offenen Port. Er ist nur über Caddy erreichbar, das den `Host`/`X-Forwarded-Host` setzt, aus dem die App den Verein bestimmt. Den Port 3000 deshalb nie direkt veröffentlichen.
 - Daten liegen in den Volumes `db_data` (PostgreSQL) und `uploads` (Dokumente, Logos, Bilder). Beide sichern.
 - E-Mails ohne echten Mailserver testen: `docker compose --profile mailtest up -d` mit `SMTP_HOST=mailpit` und `SMTP_PORT=1025`; das Postfach liegt unter http://localhost:8025.
