@@ -1,23 +1,33 @@
 # syntax=docker/dockerfile:1.7
+# Build cache: dependencies are only re-installed when package.json/package-lock.json change,
+# npm downloads and the Next.js build cache survive between builds (BuildKit cache mounts).
 FROM node:22-alpine AS base
 RUN apk add --no-cache openssl libc6-compat
 WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
 COPY package.json package-lock.json ./
-COPY prisma ./prisma
-RUN npm ci
+# without scripts: the postinstall "prisma generate" needs the schema and runs in the build stage;
+# only the Prisma engines need their download script
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --ignore-scripts --no-audit --no-fund && npm rebuild @prisma/engines
 
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
-RUN npx prisma generate && npm run build
+# Type checking happens in CI; skipping it here saves time and memory on small servers.
+# Re-enable with: docker compose build --build-arg TYPECHECK=1
+ARG TYPECHECK=0
+RUN --mount=type=cache,target=/app/.next/cache \
+    npx prisma generate && NEXT_SKIP_TYPECHECK=$([ "$TYPECHECK" = "1" ] && echo 0 || echo 1) npm run build
 
 FROM base AS runner
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 UPLOAD_DIR=/data/uploads
-# Prisma CLI for running migrations on start
-RUN npm install -g prisma@6.19.3 && addgroup -S app && adduser -S app -G app && mkdir -p /data/uploads && chown -R app:app /data
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 UPLOAD_DIR=/data/uploads
+# Prisma CLI for running migrations on start (npm cache stays out of the image)
+RUN --mount=type=cache,target=/root/.npm \
+    npm install -g --no-audit --no-fund prisma@6.19.3 \
+    && addgroup -S app && adduser -S app -G app && mkdir -p /data/uploads && chown -R app:app /data
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public

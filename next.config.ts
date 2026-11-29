@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // the Docker build skips the type check (CI runs it) – see Dockerfile, build arg TYPECHECK
+  typescript: { ignoreBuildErrors: process.env.NEXT_SKIP_TYPECHECK === "1" },
   experimental: {
     serverActions: { bodySizeLimit: "25mb" },
   },
