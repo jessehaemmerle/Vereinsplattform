@@ -1,7 +1,7 @@
-import { viennaYear } from "@/lib/format";
 import { notFound } from "next/navigation";
 import { Mail, Pencil, Send } from "lucide-react";
 import { db } from "@/lib/db";
+import { currentFeeYear } from "@/lib/fee-year";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
 import { ageOn, formatDate, formatDateTime, formatEur } from "@/lib/format";
@@ -20,7 +20,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     include: { user: { include: { _count: { select: { passkeys: true } } } }, transactions: { orderBy: { date: "desc" }, take: 50 } },
   });
   if (!member) notFound();
-  const year = viennaYear();
+  const year = currentFeeYear(user.club);
   const paid = member.feePaidYear === year;
   const canWrite = can(user.role, "members:write");
   const canMail = can(user.role, "mail:send") && user.club.modules.includes("KOMMUNIKATION");

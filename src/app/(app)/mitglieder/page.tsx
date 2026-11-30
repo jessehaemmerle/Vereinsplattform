@@ -1,8 +1,8 @@
-import { viennaYear } from "@/lib/format";
 import Link from "next/link";
 import type { MemberStatus, Prisma } from "@prisma/client";
 import { Download, Plus, Upload } from "lucide-react";
 import { db } from "@/lib/db";
+import { currentFeeYear } from "@/lib/fee-year";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
 import { formatEur } from "@/lib/format";
@@ -10,6 +10,7 @@ import { LinkButton, buttonClass } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader, Table, Td } from "@/components/ui/misc";
 import { ActionButton } from "@/components/ui/confirm-form";
 import { STATUS_LABELS, STATUS_TONES } from "./schema";
+import { FeeYearPanel } from "@/components/members/fee-year-panel";
 import { toggleFee } from "./actions";
 
 export const metadata = { title: "Mitglieder" };
@@ -26,7 +27,7 @@ const FILTERS: { value: string; label: string }[] = [
 export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   const user = await staff("members:read", "MITGLIEDER");
   const { q = "", status = "" } = await searchParams;
-  const year = viennaYear();
+  const year = currentFeeYear(user.club);
 
   const where: Prisma.MemberWhereInput = { clubId: user.clubId };
   if (status === "offen") Object.assign(where, { status: { not: "AUSGETRETEN" }, fee: { gt: 0 }, OR: [{ feePaidYear: null }, { feePaidYear: { not: year } }] });
@@ -77,6 +78,8 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
           </>
         }
       />
+
+      <FeeYearPanel user={user} back={back} />
 
       <form className="mb-5 flex flex-col gap-3 sm:flex-row" role="search">
         <input

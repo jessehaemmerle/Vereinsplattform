@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
 import { feeBillingRows } from "@/lib/billing";
-import { formatEur, toNumber, viennaYear } from "@/lib/format";
+import { formatEur, toNumber } from "@/lib/format";
+import { currentFeeYear } from "@/lib/fee-year";
 import { missingIssuerData, snapshotOf } from "@/lib/invoices";
 import { Badge, EmptyState, Notice, PageHeader, Table, Td } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ export const metadata = { title: "Beitragsrechnungen" };
 export default async function FeeInvoicesPage({ searchParams }: { searchParams: Promise<{ jahr?: string }> }) {
   const user = await staff("finance:read", "FINANZEN");
   if (!user.club.modules.includes("MITGLIEDER")) notFound();
-  const current = viennaYear();
+  const current = currentFeeYear(user.club);
   const { jahr } = await searchParams;
   const parsed = Number(jahr);
   const year = Number.isInteger(parsed) && parsed >= current - 5 && parsed <= current + 1 ? parsed : current;
@@ -37,9 +38,9 @@ export default async function FeeInvoicesPage({ searchParams }: { searchParams: 
         description={`Vorschreibung der Mitgliedsbeiträge. ${rows.length} Mitglieder mit Beitrag · ${counts.paid} bezahlt · ${counts.open} Rechnungen offen · ${billable.length} noch ohne Rechnung (${formatEur(sum)}).`}
       />
       <p className="text-muted mb-4 max-w-3xl text-sm">
-        Jedes Mitglied mit Beitrag erhält eine Rechnung über seinen Jahresbeitrag. Wird sie als bezahlt markiert, gilt auch der Beitrag als bezahlt und landet einmal
-        im Kassabuch. Umgekehrt schließt „Beitrag bezahlt“ beim Mitglied die offene Rechnung. Beträge ändern: beim Mitglied den Beitrag anpassen, bevor die Rechnung
-        erstellt wird.
+        Jedes Mitglied mit Beitrag erhält eine Rechnung über seinen Jahresbeitrag. Wird sie als bezahlt markiert, gilt auch der Beitrag als bezahlt und landet
+        einmal im Kassabuch. Umgekehrt schließt „Beitrag bezahlt“ beim Mitglied die offene Rechnung. Beträge ändern: beim Mitglied den Beitrag anpassen, bevor
+        die Rechnung erstellt wird.
       </p>
       {canWrite && missing.length > 0 && (
         <div className="mb-4">

@@ -9,7 +9,7 @@ Statt Mitglieder nur per Rundschreiben an den Beitrag zu erinnern, kannst du ihn
 
 ## Beitragsrechnungen erstellen
 
-1. Öffne **Rechnungen → Beitragsrechnungen** und wähle oben das **Jahr**.
+1. Öffne **Rechnungen → Beitragsrechnungen** (oder auf **Mitglieder** bzw. **Finanzen** oben auf **Beitragsrechnungen**) und wähle oben das **Jahr**.
 2. Die Liste zeigt alle Mitglieder mit Beitrag, ob der **Beitrag bezahlt** ist und ob es schon eine **Rechnung** gibt.
 3. Alle Mitglieder ohne Rechnung sind vorausgewählt. Entferne die Haken bei denen, die keine bekommen sollen.
 4. Wähle unter **Erstellte Rechnungen**:

@@ -1,7 +1,7 @@
-import { viennaYear } from "@/lib/format";
 import Link from "next/link";
 import { Cake } from "lucide-react";
 import { db } from "@/lib/db";
+import { currentFeeYear } from "@/lib/fee-year";
 import { requirePermission } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { activeLicense } from "@/lib/license";
@@ -21,6 +21,8 @@ const ACTIONS: Record<string, string> = {
   member_deleted: "hat ein Mitglied gelöscht",
   members_imported: "hat Mitglieder importiert",
   fee_toggled: "hat einen Beitrag verbucht",
+  fee_year_started: "hat ein neues Beitragsjahr begonnen",
+  fee_year_reverted: "hat das Beitragsjahr zurückgesetzt",
   fee_invoices_created: "hat Beitragsrechnungen erstellt",
   initial_password_changed: "hat das Einmal-Passwort durch ein eigenes ersetzt",
   one_time_password_created: "hat ein Einmal-Passwort vergeben",
@@ -59,7 +61,7 @@ function expiresWithin(date: Date, days: number) {
 export default async function DashboardPage() {
   const user = await requirePermission("members:read");
   const clubId = user.clubId;
-  const year = viennaYear();
+  const year = currentFeeYear(user.club);
   const mods = new Set(user.club.modules);
   const showFinance = mods.has("FINANZEN") && can(user.role, "finance:read");
 

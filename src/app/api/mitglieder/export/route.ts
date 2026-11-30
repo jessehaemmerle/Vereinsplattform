@@ -1,5 +1,5 @@
-import { viennaYear } from "@/lib/format";
 import { db } from "@/lib/db";
+import { currentFeeYear } from "@/lib/fee-year";
 import { apiUser, forbidden } from "@/lib/api-auth";
 import { csvResponse } from "@/lib/csv";
 import { CSV_COLUMNS } from "@/lib/member-csv";
@@ -10,7 +10,7 @@ export async function GET() {
   const user = await apiUser("members:read", "MITGLIEDER");
   if (!user) return forbidden();
   const members = await db.member.findMany({ where: { clubId: user.clubId }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] });
-  const year = viennaYear();
+  const year = currentFeeYear(user.club);
   return csvResponse(`mitglieder-${new Date().toISOString().slice(0, 10)}.csv`, [
     [...CSV_COLUMNS, `Beitrag ${year} bezahlt`],
     ...members.map((m) => [

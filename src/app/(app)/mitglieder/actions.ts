@@ -15,8 +15,9 @@ import { fillPlaceholders, trySendMail } from "@/lib/mail";
 import { issueToken } from "@/lib/tokens";
 import { clubUrl } from "@/lib/hosts";
 import { mailBrand } from "@/lib/branding";
-import { viennaDay, viennaYear } from "@/lib/format";
+import { viennaDay } from "@/lib/format";
 import { bookFeePayment, markPaid, unmarkPaid } from "@/lib/invoices";
+import { canStartNextFeeYear, currentFeeYear, startedEarly } from "@/lib/fee-year";
 import { memberSchema } from "./schema";
 
 function isUniqueViolation(e: unknown) {
@@ -88,7 +89,7 @@ export async function toggleFee(formData: FormData) {
     const user = await writer("fees:write", "MITGLIEDER");
     const member = await db.member.findFirst({ where: { id, clubId: user.clubId } });
     if (!member) return;
-    const year = viennaYear();
+    const year = currentFeeYear(user.club);
     const issuer = { kind: "club" as const, club: user.club };
     if (member.feePaidYear === year) {
       // paid via a fee invoice: reopen the invoice, which also reverts the fee
@@ -104,7 +105,9 @@ export async function toggleFee(formData: FormData) {
       await flash(`Beitrag ${year} für ${member.firstName} ${member.lastName} wieder auf offen gesetzt.`);
     } else {
       // an open fee invoice is settled together with the fee
-      const invoice = await db.invoice.findFirst({ where: { issuerClubId: user.clubId, recipientMemberId: id, feeYear: year, kind: "INVOICE", status: "ISSUED" } });
+      const invoice = await db.invoice.findFirst({
+        where: { issuerClubId: user.clubId, recipientMemberId: id, feeYear: year, kind: "INVOICE", status: "ISSUED" },
+      });
       if (invoice) await markPaid(issuer, invoice.id, viennaDay());
       else await db.$transaction((tx) => bookFeePayment(tx, user.clubId, id, year, Math.round(Number(member.fee) * 100), viennaDay(), null));
       await flash(invoice ? `Beitrag ${year} verbucht, Rechnung ${invoice.number} als bezahlt markiert.` : `Beitrag ${year} verbucht.`);
@@ -114,6 +117,55 @@ export async function toggleFee(formData: FormData) {
   revalidatePath("/mitglieder");
   revalidatePath("/finanzen");
   redirect(back.startsWith("/") ? back : `/mitglieder/${id}`);
+}
+
+/**
+ * Starts the next fee year early: every fee shows as open again for the new year. Nothing is deleted –
+ * payments and invoices of the old year stay in the cash book and under invoices.
+ */
+export async function startFeeYear(formData: FormData) {
+  const back = String(formData.get("back") ?? "/mitglieder");
+  await guarded(async () => {
+    const user = await writer("fees:write", "MITGLIEDER");
+    const expected = Number(formData.get("year"));
+    const year = currentFeeYear(user.club);
+    // a double click or a stale page must not skip a year
+    if (!canStartNextFeeYear(user.club) || expected !== year + 1) {
+      await flash(`Das Beitragsjahr ${year} läuft bereits.`, "error");
+      return;
+    }
+    await db.club.update({ where: { id: user.clubId }, data: { feeYear: year + 1 } });
+    await logActivity({ clubId: user.clubId, userId: user.id, action: "fee_year_started", detail: String(year + 1) });
+    await flash(`Beitragsjahr ${year + 1} begonnen. Alle Beiträge stehen für ${year + 1} auf offen, die Zahlungen von ${year} bleiben erhalten.`);
+  });
+  revalidatePath("/", "layout");
+  redirect(back.startsWith("/") ? back : "/mitglieder");
+}
+
+/** Undoes an early start, as long as nothing was paid or invoiced for the new year yet. */
+export async function revertFeeYear(formData: FormData) {
+  const back = String(formData.get("back") ?? "/mitglieder");
+  await guarded(async () => {
+    const user = await writer("fees:write", "MITGLIEDER");
+    if (!startedEarly(user.club)) return;
+    const year = currentFeeYear(user.club);
+    const [payments, invoices] = await Promise.all([
+      db.transaction.count({ where: { clubId: user.clubId, feeYear: year } }),
+      db.invoice.count({ where: { issuerClubId: user.clubId, feeYear: year, status: { not: "CANCELLED" } } }),
+    ]);
+    if (payments || invoices) {
+      await flash(
+        `Für ${year} gibt es schon ${payments} Beitragszahlung(en) und ${invoices} Beitragsrechnung(en). Zum Zurücksetzen erst diese löschen bzw. stornieren.`,
+        "error",
+      );
+      return;
+    }
+    await db.club.update({ where: { id: user.clubId }, data: { feeYear: null } });
+    await logActivity({ clubId: user.clubId, userId: user.id, action: "fee_year_reverted", detail: String(year - 1) });
+    await flash(`Zurück auf das Beitragsjahr ${year - 1}.`);
+  });
+  revalidatePath("/", "layout");
+  redirect(back.startsWith("/") ? back : "/mitglieder");
 }
 
 export async function importMembers(_: FormState, formData: FormData): Promise<FormState> {

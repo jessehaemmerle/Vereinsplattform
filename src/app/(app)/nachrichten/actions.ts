@@ -1,11 +1,11 @@
 "use server";
 
-import { viennaYear } from "@/lib/format";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { currentFeeYear } from "@/lib/fee-year";
 import { guarded, writer } from "@/lib/guard";
 import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form";
 import { fillPlaceholders, sendBulk } from "@/lib/mail";
@@ -26,7 +26,7 @@ export async function sendCircular(_: FormState, formData: FormData): Promise<Fo
       })
       .safeParse({ onlyUnpaid: "false", ...formObject(formData), statuses: formData.getAll("statuses") });
     if (!parsed.success) return fromZod(parsed.error);
-    const year = viennaYear();
+    const year = currentFeeYear(user.club);
     const where: Prisma.MemberWhereInput = { clubId: user.clubId, status: { in: parsed.data.statuses } };
     if (parsed.data.onlyUnpaid) Object.assign(where, { fee: { gt: 0 }, OR: [{ feePaidYear: null }, { feePaidYear: { not: year } }] });
     const members = await db.member.findMany({ where });

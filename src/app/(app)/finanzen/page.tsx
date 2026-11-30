@@ -10,6 +10,7 @@ import { balance, categorySums, yearSummaries } from "@/lib/finance";
 import { LinkButton, buttonClass } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader, Panel, Table, Td } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
+import { FeeYearPanel } from "@/components/members/fee-year-panel";
 
 export const metadata = { title: "Finanzen" };
 
@@ -67,6 +68,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           </>
         }
       />
+
+      <FeeYearPanel user={user} back="/finanzen" />
 
       <div className="border-line bg-surface mb-8 grid grid-cols-2 overflow-hidden rounded-lg border sm:grid-cols-4">
         {[
