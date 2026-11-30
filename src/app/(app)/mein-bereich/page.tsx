@@ -1,7 +1,7 @@
-import { viennaYear } from "@/lib/format";
 import { redirect } from "next/navigation";
 import { FileText } from "lucide-react";
 import { db } from "@/lib/db";
+import { currentFeeYear } from "@/lib/fee-year";
 import { requireClubUser } from "@/lib/auth";
 import { formatDate, formatDateTime, formatEur } from "@/lib/format";
 import { clubUrl } from "@/lib/hosts";
@@ -18,7 +18,7 @@ export default async function MemberAreaPage() {
   const member = user.member;
   if (!member) redirect("/dashboard");
   const club = user.club;
-  const year = viennaYear();
+  const year = currentFeeYear(club);
   const paid = member.feePaidYear === year;
   const [events, docs] = await Promise.all([
     club.modules.includes("EVENTS")

@@ -88,6 +88,7 @@ model Club {
   taxMode          TaxMode   @default(NICHT_STEUERBAR)
   invoicePrefix    String    @default("RE")
   paymentTermsDays Int       @default(14)
+  feeYear          Int? /// fee year started early by hand; the calendar year applies when it is higher or unset
   invoiceFooter    String?
   logoPath         String?
   /// subdomain used before the last change; redirects until slugChangedAt + 90 days

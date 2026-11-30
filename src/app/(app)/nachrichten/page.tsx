@@ -1,7 +1,7 @@
-import { viennaYear } from "@/lib/format";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
+import { currentFeeYear } from "@/lib/fee-year";
 import { staff } from "@/lib/guard";
 import { formatDateTime } from "@/lib/format";
 import { mailConfigured } from "@/lib/mail";
@@ -35,7 +35,7 @@ export default async function MessagesPage() {
             <RecipientGroups counts={Object.fromEntries(counts.map((c) => [c.status, c._count]))} />
             <Checkbox
               name="onlyUnpaid"
-              label={`Nur mit offenem Beitrag ${viennaYear()}`}
+              label={`Nur mit offenem Beitrag ${currentFeeYear(user.club)}`}
               hint="Für Zahlungserinnerungen. Zusätzliche Platzhalter: {{beitrag}}, {{iban}}"
             />
           </MessageForm>
