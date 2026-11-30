@@ -74,4 +74,9 @@ export const billingSchema = z.object({
   ),
   bankName: zf.optText(100),
   invoiceFooter: zf.optText(500),
+  reminderAfterDays: z.preprocess(
+    (v) => (v === "" || v === undefined || v === null ? null : Number(v)),
+    z.number().int().min(1, "Mindestens 1 Tag").max(90, "Höchstens 90 Tage").nullable(),
+  ),
+  reminderMax: z.preprocess((v) => (v === "" || v === undefined ? 2 : Number(v)), z.number().int().min(1, "Mindestens 1").max(5, "Höchstens 5")),
 });

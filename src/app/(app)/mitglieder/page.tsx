@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { MemberStatus, Prisma } from "@prisma/client";
-import { Download, Plus, Upload } from "lucide-react";
+import { Download, Plus, Tags, Upload } from "lucide-react";
 import { db } from "@/lib/db";
 import { currentFeeYear } from "@/lib/fee-year";
 import { staff } from "@/lib/guard";
@@ -62,6 +62,9 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         description={`${total} Mitglieder insgesamt. Beitragsstatus bezieht sich auf ${year}.`}
         actions={
           <>
+            <LinkButton href="/mitglieder/beitragskategorien" variant="secondary">
+              <Tags className="size-4" /> Beitragskategorien
+            </LinkButton>
             <a href="/api/mitglieder/export" className={buttonClass("secondary")}>
               <Download className="size-4" /> CSV
             </a>

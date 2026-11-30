@@ -13,7 +13,7 @@ export default async function ClubBillingPage() {
         title="Rechnungseinstellungen"
         description="Vereinsname und Anschrift kommen aus den Einstellungen des Vereins. Änderungen gelten für neu ausgestellte Rechnungen."
       />
-      <BillingForm action={saveClubBilling} values={user.club} withVatId />
+      <BillingForm action={saveClubBilling} values={user.club} withVatId withCreditorId />
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Member } from "@prisma/client";
 import { ActionForm, FormGrid, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { LinkButton } from "@/components/ui/button";
@@ -13,11 +14,15 @@ export function MemberForm({
   action,
   member,
   cancelHref,
+  categories = [],
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   member?: MemberData;
   cancelHref: string;
+  categories?: { id: string; name: string; amount: string }[];
 }) {
+  const [categoryId, setCategoryId] = useState(member?.feeCategoryId ?? "");
+  const category = categories.find((c) => c.id === categoryId);
   return (
     <ActionForm action={action} className="max-w-3xl">
       <fieldset className="space-y-5">
@@ -50,9 +55,51 @@ export function MemberForm({
           <Input label="Funktion" name="function" defaultValue={member?.function ?? ""} placeholder="z. B. Obfrau, Kassier, Trainer" />
           <Input label="Eintrittsdatum" name="joinedAt" type="date" defaultValue={toDateInput(member?.joinedAt)} />
           <Input label="Austrittsdatum" name="leftAt" type="date" defaultValue={toDateInput(member?.leftAt)} />
-          <Input label="Jahresbeitrag (EUR)" name="fee" inputMode="decimal" defaultValue={member?.fee ?? "0"} hint="0 für beitragsfreie Mitglieder" />
+          {categories.length > 0 && (
+            <Select
+              label="Beitragskategorie"
+              name="feeCategoryId"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              options={[
+                { value: "", label: "Individueller Beitrag" },
+                ...categories.map((c) => ({ value: c.id, label: `${c.name} (€ ${c.amount.replace(".", ",")})` })),
+              ]}
+            />
+          )}
+          {category ? (
+            <Input key="cat" label="Jahresbeitrag (EUR)" name="fee" value={category.amount} readOnly hint="Kommt aus der Kategorie" />
+          ) : (
+            <Input
+              key="own"
+              label="Jahresbeitrag (EUR)"
+              name="fee"
+              inputMode="decimal"
+              defaultValue={member?.fee ?? "0"}
+              hint="0 für beitragsfreie Mitglieder"
+            />
+          )}
         </FormGrid>
         <Textarea label="Interne Notiz" name="notes" defaultValue={member?.notes ?? ""} rows={3} hint="Nur für den Vorstand sichtbar" />
+      </fieldset>
+      <fieldset className="border-line space-y-5 border-t pt-5">
+        <legend className="mb-1 font-semibold">SEPA-Lastschrift (optional)</legend>
+        <p className="text-muted text-sm">
+          Mit unterschriebenem Mandat zieht der Verein den Beitrag ein. Ohne IBAN gibt es kein Mandat.
+          {member?.sepaMandateRef && ` Mandatsreferenz: ${member.sepaMandateRef}${member.sepaMandateOnline ? " (online erteilt)" : ""}.`}
+        </p>
+        <FormGrid>
+          <Input label="IBAN" name="sepaIban" defaultValue={member?.sepaIban ?? ""} autoComplete="off" />
+          <Input label="BIC (optional)" name="sepaBic" defaultValue={member?.sepaBic ?? ""} autoComplete="off" />
+          <Input label="Kontoinhaber (falls nicht das Mitglied)" name="sepaHolder" defaultValue={member?.sepaHolder ?? ""} />
+          <Input
+            label="Mandat unterschrieben am"
+            name="sepaMandateDate"
+            type="date"
+            defaultValue={toDateInput(member?.sepaMandateDate)}
+            hint="Leer lassen = heute"
+          />
+        </FormGrid>
       </fieldset>
       <div className="border-line flex gap-3 border-t pt-5">
         <SubmitButton>{member ? "Änderungen speichern" : "Mitglied anlegen"}</SubmitButton>

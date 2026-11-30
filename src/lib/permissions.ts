@@ -44,7 +44,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   ADMIN: "Darf alles, auch Benutzer und Vereinsdaten verwalten",
   KASSIER: "Verwaltet Finanzen und Mitgliedsbeiträge, sieht alles andere",
-  SCHRIFTFUEHRER: "Verwaltet Mitglieder, Events, Notizen, Dokumente und Nachrichten",
+  SCHRIFTFUEHRER: "Verwaltet Mitglieder, Inventar, Termine, Notizen, Versammlungen, Dokumente und Nachrichten",
   VORSTAND: "Sieht alle Bereiche, ändert nichts",
   MITGLIED: "Nur der eigene Mitgliederbereich",
 };

@@ -27,13 +27,14 @@ const eventSchema = z
     endsAt: dt("Ende", false),
     cost: zf.optMoney("Kosten"),
     public: zf.checkbox(),
+    rsvp: zf.checkbox(),
   })
   .refine((d) => !d.endsAt || d.endsAt >= (d.startsAt as Date), { message: "Ende liegt vor dem Beginn", path: ["endsAt"] });
 
 export async function saveEvent(id: string | null, _: FormState, formData: FormData): Promise<FormState> {
   try {
     const user = await writer("events:write", "EVENTS");
-    const parsed = eventSchema.safeParse({ public: "false", ...formObject(formData) });
+    const parsed = eventSchema.safeParse({ public: "false", rsvp: "false", ...formObject(formData) });
     if (!parsed.success) return fromZod(parsed.error);
     const data = {
       ...parsed.data,
@@ -119,4 +120,30 @@ export async function inviteToEvent(eventId: string, _: FormState, formData: For
   }
   await flash(summary);
   redirect("/events");
+}
+
+/** Records who attended: every listed member gets attended = checked. */
+export async function saveAttendance(eventId: string, formData: FormData) {
+  await guarded(async () => {
+    const user = await writer("events:write", "EVENTS");
+    const event = await db.event.findFirst({ where: { id: eventId, clubId: user.clubId } });
+    if (!event) return;
+    const listed = formData.getAll("listed").map(String);
+    const present = new Set(formData.getAll("present").map(String));
+    const members = await db.member.findMany({ where: { clubId: user.clubId, id: { in: listed } }, select: { id: true } });
+    await db.$transaction([
+      ...members.map((m) =>
+        db.eventResponse.upsert({
+          where: { eventId_memberId: { eventId, memberId: m.id } },
+          create: { eventId, memberId: m.id, attended: present.has(m.id) },
+          update: { attended: present.has(m.id) },
+        }),
+      ),
+      db.event.update({ where: { id: eventId }, data: { attendanceRecordedAt: new Date() } }),
+    ]);
+    await logActivity({ clubId: user.clubId, userId: user.id, action: "attendance_recorded", detail: event.title });
+    await flash(`Anwesenheit gespeichert: ${present.size} von ${members.length} da.`);
+  });
+  revalidatePath(`/events/${eventId}/teilnahme`);
+  redirect(`/events/${eventId}/teilnahme`);
 }

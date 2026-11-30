@@ -40,6 +40,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           endsAt: toDateTimeInput(event.endsAt),
           cost: event.cost ? event.cost.toFixed(2).replace(".", ",") : "",
           public: event.public,
+          rsvp: event.rsvp,
         }}
       />
     </>

@@ -1,0 +1,264 @@
+import { createHash } from "node:crypto";
+
+/** One booking line of a bank statement. amountCents > 0 = money in. */
+export type StatementEntry = { bookingDate: Date; amountCents: number; name: string | null; iban: string | null; text: string | null };
+
+const decodeXml = (s: string) =>
+  s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&amp;/g, "&");
+
+/** Content of the first element with this local name (namespace prefixes ignored). */
+function tag(xml: string, name: string) {
+  const m = new RegExp(`<(?:\\w+:)?${name}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${name}>`).exec(xml);
+  return m ? m[1] : null;
+}
+
+function tags(xml: string, name: string) {
+  const re = new RegExp(`<(?:\\w+:)?${name}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${name}>`, "g");
+  return [...xml.matchAll(re)].map((m) => m[1]);
+}
+
+const text = (xml: string | null) =>
+  xml === null
+    ? null
+    : decodeXml(xml.replace(/<[^>]+>/g, " "))
+        .replace(/\s+/g, " ")
+        .trim() || null;
+
+function camtDate(xml: string) {
+  const raw = text(tag(tag(xml, "BookgDt") ?? "", "Dt")) ?? text(tag(tag(xml, "BookgDt") ?? "", "DtTm")) ?? text(tag(tag(xml, "ValDt") ?? "", "Dt"));
+  return raw ? new Date(`${raw.slice(0, 10)}T00:00:00Z`) : null;
+}
+
+function cents(raw: string | null) {
+  if (!raw) return null;
+  const n = Math.round(Number(raw.trim()) * 100);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Bank statement as ISO 20022 camt.053 (also camt.052/054): one entry per booking, batch bookings
+ * with several transaction details are split. Debtor (incoming) or creditor (outgoing) is the counterparty.
+ */
+export function parseCamt(xml: string): StatementEntry[] {
+  const out: StatementEntry[] = [];
+  for (const ntry of tags(xml, "Ntry")) {
+    const date = camtDate(ntry);
+    const credit = text(tag(ntry, "CdtDbtInd")) === "CRDT";
+    const status = text(tag(ntry, "Sts"));
+    if (!date || (status && /PDNG|INFO/.test(status))) continue; // pending bookings are not final
+    const details = tags(ntry, "TxDtls");
+    const parts = details.length > 1 ? details : [details[0] ?? ntry];
+    for (const part of parts) {
+      const amount =
+        cents(text(tag(tag(part, "AmtDtls") ?? "", "Amt")) ?? text(tag(part, "Amt"))) ?? (parts.length === 1 ? cents(text(tag(ntry, "Amt"))) : null);
+      if (amount === null) continue;
+      const party = tag(tag(part, "RltdPties") ?? "", credit ? "Dbtr" : "Cdtr");
+      const account = tag(tag(part, "RltdPties") ?? "", credit ? "DbtrAcct" : "CdtrAcct");
+      const remittance = [...tags(tag(part, "RmtInf") ?? "", "Ustrd").map(text), text(tag(tag(part, "CdtrRefInf") ?? "", "Ref"))].filter(Boolean).join(" ");
+      out.push({
+        bookingDate: date,
+        amountCents: credit ? Math.abs(amount) : -Math.abs(amount),
+        name: party ? text(tag(party, "Nm")) : null,
+        iban: account ? text(tag(account, "IBAN")) : null,
+        text: remittance || text(tag(ntry, "AddtlNtryInf")),
+      });
+    }
+  }
+  return out;
+}
+
+/** "1.234,56", "-40,00", "40.00", "+25" → cents. */
+export function parseAmount(raw: string) {
+  let s = raw.replace(/[\s€"]|EUR/g, "");
+  if (!s) return null;
+  const negative = /^-|-$/.test(s);
+  s = s.replace(/^[+-]|[+-]$/g, "");
+  if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  else s = s.replace(/,/g, "");
+  if (!/^\d+(\.\d+)?$/.test(s)) return null;
+  const n = Math.round(Number(s) * 100);
+  return negative ? -n : n;
+}
+
+export function parseDate(raw: string) {
+  const s = raw.trim().replace(/"/g, "");
+  let m = /^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/.exec(s);
+  if (m) {
+    const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    return new Date(Date.UTC(year, Number(m[2]) - 1, Number(m[1])));
+  }
+  m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
+}
+
+/** Splits one CSV line (quotes may contain the delimiter). */
+function splitLine(line: string, delimiter: string) {
+  const cells: string[] = [];
+  let cur = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') {
+      if (quoted && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else quoted = !quoted;
+    } else if (c === delimiter && !quoted) {
+      cells.push(cur.trim());
+      cur = "";
+    } else cur += c;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+const find = (header: string[], patterns: RegExp[]) => {
+  for (const p of patterns) {
+    const i = header.findIndex((h) => p.test(h));
+    if (i >= 0) return i;
+  }
+  return -1;
+};
+
+/**
+ * CSV export of an online banking (George, ELBA, Bank Austria, N26 …). Columns are recognised by
+ * their headings; exports without a heading row (e.g. ELBA) are read by content: first date, signed amount, longest text.
+ */
+export function parseCsv(content: string): StatementEntry[] {
+  const lines = content
+    .replace(/^﻿/, "")
+    .split(/\r?\n/)
+    .filter((l) => l.trim());
+  if (!lines.length) return [];
+  const delimiter = [";", "\t", ","].map((d) => ({ d, n: splitLine(lines[0], d).length })).sort((a, b) => b.n - a.n)[0].d;
+  const first = splitLine(lines[0], delimiter).map((h) => h.toLowerCase());
+  const hasHeader = !first.some((c) => parseDate(c)) && first.some((c) => /[a-zäöü]{3}/.test(c));
+  const rows = (hasHeader ? lines.slice(1) : lines).map((l) => splitLine(l, delimiter));
+
+  if (hasHeader) {
+    const iDate = find(first, [/^buchungsdatum/, /buchungstag/, /^datum/, /booking date/, /^date/, /valuta/]);
+    const iAmount = find(first, [/^betrag/, /amount/, /^umsatz/]);
+    const iIn = find(first, [/haben|gutschrift|eingang|credit/]);
+    const iOut = find(first, [/soll|lastschrift|ausgang|debit/]);
+    const iName = find(first, [/partnername|auftraggeber|empfänger|zahlungspflichtiger|partner|name|payee/]);
+    const iIban = find(first, [/iban|kontonummer|partner.?konto/]);
+    const iText = [/verwendungszweck|zahlungsreferenz|buchungs-?info|buchungstext|reference|text|beschreibung/]
+      .map((p) => first.map((h, i) => (p.test(h) && i !== iName && i !== iIban ? i : -1)).filter((i) => i >= 0))
+      .flat();
+    if (iDate < 0 || (iAmount < 0 && iIn < 0)) return [];
+    return rows
+      .map((r) => {
+        const date = parseDate(r[iDate] ?? "");
+        let amount = iAmount >= 0 ? parseAmount(r[iAmount] ?? "") : null;
+        if (amount === null && iIn >= 0) {
+          const plus = parseAmount(r[iIn] ?? "") ?? 0;
+          const minus = iOut >= 0 ? (parseAmount(r[iOut] ?? "") ?? 0) : 0;
+          amount = plus - Math.abs(minus);
+        }
+        if (!date || amount === null || amount === 0) return null;
+        const textValue = [...new Set(iText.map((i) => r[i]).filter(Boolean))].join(" ").trim();
+        return { bookingDate: date, amountCents: amount, name: r[iName]?.trim() || null, iban: r[iIban]?.replace(/\s/g, "") || null, text: textValue || null };
+      })
+      .filter((e): e is StatementEntry => e !== null);
+  }
+
+  return rows
+    .map((r): StatementEntry | null => {
+      const iDate = r.findIndex((c) => parseDate(c));
+      const iAmount = r.findIndex((c, i) => i > iDate && !parseDate(c) && /\d/.test(c) && parseAmount(c) !== null);
+      if (iDate < 0 || iAmount < 0) return null;
+      const amount = parseAmount(r[iAmount])!;
+      const textValue =
+        r.filter((c, i) => i !== iDate && i !== iAmount && !parseDate(c) && parseAmount(c) === null).sort((a, b) => b.length - a.length)[0] ?? "";
+      const iban = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/.exec(textValue)?.[0].replace(/\s/g, "") ?? null;
+      return amount ? { bookingDate: parseDate(r[iDate])!, amountCents: amount, name: null, iban, text: textValue || null } : null;
+    })
+    .filter((e): e is StatementEntry => e !== null);
+}
+
+/** Decodes an upload: UTF-8 if valid, else Windows-1252 (typical for Austrian bank exports). */
+export function decodeStatement(bytes: Uint8Array) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+export function parseStatement(content: string): { format: "camt" | "csv"; entries: StatementEntry[] } {
+  if (/^\s*(<\?xml|<Document|<\w+:Document)/.test(content) || /<(\w+:)?BkToCstmr/.test(content)) return { format: "camt", entries: parseCamt(content) };
+  return { format: "csv", entries: parseCsv(content) };
+}
+
+export function entryHash(e: StatementEntry, sameKey: Map<string, number>) {
+  const key = [e.bookingDate.toISOString().slice(0, 10), e.amountCents, e.name ?? "", e.iban ?? "", e.text ?? ""].join("|");
+  // identical lines in one file (e.g. two equal fees on one day) stay distinct
+  const n = (sameKey.get(key) ?? 0) + 1;
+  sameKey.set(key, n);
+  return createHash("sha256").update(`${key}|${n}`).digest("hex");
+}
+
+// ------------------------------------------------------------------------------------------
+// Matching
+
+export type OpenInvoice = { id: string; number: string; grossCents: number; recipientMemberId: string | null; feeYear: number | null };
+export type OpenFee = { memberId: string; firstName: string; lastName: string; amountCents: number; iban: string | null };
+export type Suggestion = { kind: "invoice"; invoiceId: string } | { kind: "fee"; memberId: string } | null;
+
+const squash = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/ß/g, "ss")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+/**
+ * Suggests what an incoming payment pays: an open invoice whose number is in the payment text with the
+ * exact amount, else an open membership fee by IBAN or by name with the exact amount. Each invoice/fee is suggested once.
+ */
+export function suggestMatches(entries: StatementEntry[], invoices: OpenInvoice[], fees: OpenFee[]): Suggestion[] {
+  const usedInvoices = new Set<string>();
+  const usedMembers = new Set<string>();
+  return entries.map((e) => {
+    if (e.amountCents <= 0) return null;
+    const haystack = squash(`${e.text ?? ""} ${e.name ?? ""}`);
+    const byNumber = invoices.find((i) => !usedInvoices.has(i.id) && i.grossCents === e.amountCents && haystack.includes(squash(i.number)));
+    if (byNumber) {
+      usedInvoices.add(byNumber.id);
+      if (byNumber.recipientMemberId) usedMembers.add(byNumber.recipientMemberId);
+      return { kind: "invoice", invoiceId: byNumber.id };
+    }
+    const iban = e.iban ? squash(e.iban) : null;
+    const tokens = new Set(words(`${e.name ?? ""} ${e.text ?? ""}`));
+    const fee =
+      (iban && fees.find((f) => !usedMembers.has(f.memberId) && f.amountCents === e.amountCents && f.iban && squash(f.iban) === iban)) ||
+      fees.find(
+        (f) =>
+          !usedMembers.has(f.memberId) &&
+          f.amountCents === e.amountCents &&
+          words(f.lastName).every((w) => tokens.has(w)) &&
+          words(f.firstName).some((w) => tokens.has(w)),
+      );
+    if (!fee) return null;
+    usedMembers.add(fee.memberId);
+    // a fee with an open fee invoice is settled through that invoice
+    const feeInvoice = invoices.find(
+      (i) => !usedInvoices.has(i.id) && i.recipientMemberId === fee.memberId && i.feeYear !== null && i.grossCents === e.amountCents,
+    );
+    if (feeInvoice) {
+      usedInvoices.add(feeInvoice.id);
+      return { kind: "invoice", invoiceId: feeInvoice.id };
+    }
+    return { kind: "fee", memberId: fee.memberId };
+  });
+}

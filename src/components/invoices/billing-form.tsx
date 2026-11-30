@@ -13,6 +13,9 @@ type Values = {
   bankName: string | null;
   invoiceFooter: string | null;
   vatId?: string | null;
+  reminderAfterDays: number | null;
+  reminderMax: number;
+  creditorId?: string | null;
 };
 
 export function BillingForm({
@@ -20,11 +23,13 @@ export function BillingForm({
   values,
   withVatId,
   vatIdHint,
+  withCreditorId,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   values: Values;
   withVatId?: boolean;
   vatIdHint?: string;
+  withCreditorId?: boolean;
 }) {
   return (
     <ActionForm action={action} className="max-w-3xl">
@@ -50,6 +55,15 @@ export function BillingForm({
         <Input label="IBAN" name="iban" defaultValue={values.iban ?? ""} hint="Für Überweisung und QR-Code auf der Rechnung" />
         <Input label="BIC (optional)" name="bic" defaultValue={values.bic ?? ""} />
         <Input label="Bank" name="bankName" defaultValue={values.bankName ?? ""} />
+        {withCreditorId && (
+          <Input
+            label="Gläubiger-ID (SEPA, optional)"
+            name="creditorId"
+            defaultValue={values.creditorId ?? ""}
+            placeholder="AT12ZZZ00000000001"
+            hint="Nur für Lastschriften nötig. Beantragen bei der Oesterreichischen Nationalbank."
+          />
+        )}
       </FormGrid>
       {!withVatId && vatIdHint && <p className="text-muted text-sm">{vatIdHint}</p>}
       <Textarea
@@ -59,6 +73,25 @@ export function BillingForm({
         defaultValue={values.invoiceFooter ?? ""}
         placeholder="z. B. ZVR-Zahl, Bankverbindung, Kontaktperson"
       />
+      <fieldset className="border-line space-y-3 border-t pt-5">
+        <legend className="mb-1 font-semibold">Automatische Zahlungserinnerungen</legend>
+        <p className="text-muted text-sm">
+          Ist eine Rechnung überfällig, geht nach der gewählten Frist eine freundliche Erinnerung mit der Rechnung im Anhang an den Empfänger. Rechnungen ohne
+          E-Mail-Adresse werden übersprungen.
+        </p>
+        <FormGrid>
+          <Select
+            label="Erinnern"
+            name="reminderAfterDays"
+            defaultValue={values.reminderAfterDays?.toString() ?? ""}
+            options={[
+              { value: "", label: "nicht automatisch" },
+              ...[3, 7, 14, 21, 30].map((d) => ({ value: String(d), label: `${d} Tage nach Fälligkeit, dann im selben Abstand` })),
+            ]}
+          />
+          <Input label="Höchstens (Erinnerungen je Rechnung)" name="reminderMax" type="number" min={1} max={5} defaultValue={values.reminderMax} />
+        </FormGrid>
+      </fieldset>
       <SubmitButton>Einstellungen speichern</SubmitButton>
     </ActionForm>
   );

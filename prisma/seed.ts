@@ -287,10 +287,121 @@ async function main() {
     },
   });
   await db.event.createMany({
+    data: [{ clubId: club.id, title: "Vorstandssitzung", location: "Gasthaus Lindner", startsAt: soon(8, 19), public: false }],
+  });
+  const members = await db.member.findMany({ where: { clubId: club.id } });
+  const byLast = (last: string) => members.find((m) => m.lastName === last)!;
+
+  // Zu-/Absagen: an upcoming rehearsal with answers, a past one with recorded attendance
+  const rehearsal = await db.event.create({
+    data: { clubId: club.id, title: "Gesamtprobe", location: "Probelokal", startsAt: soon(3, 20), rsvp: true },
+  });
+  await db.eventResponse.createMany({
     data: [
-      { clubId: club.id, title: "Gesamtprobe", location: "Probelokal", startsAt: soon(3, 20) },
-      { clubId: club.id, title: "Vorstandssitzung", location: "Gasthaus Lindner", startsAt: soon(8, 19), public: false },
-      { clubId: club.id, title: "Jahreshauptversammlung", description: "Tagesordnung folgt per E-Mail.", location: "Gasthaus Lindner", startsAt: soon(40, 19) },
+      { eventId: rehearsal.id, memberId: byLast("Gruber").id, status: "YES" },
+      { eventId: rehearsal.id, memberId: byLast("Moser").id, status: "YES", comment: "komme etwas später" },
+      { eventId: rehearsal.id, memberId: byLast("Hofer").id, status: "NO" },
+    ],
+  });
+  const pastRehearsal = await db.event.create({
+    data: { clubId: club.id, title: "Probe Frühjahrskonzert", location: "Probelokal", startsAt: soon(-10, 20), rsvp: true, attendanceRecordedAt: new Date() },
+  });
+  await db.eventResponse.createMany({
+    data: members
+      .filter((m) => m.status !== "AUSGETRETEN")
+      .map((m, i) => ({ eventId: pastRehearsal.id, memberId: m.id, status: i % 4 === 3 ? ("NO" as const) : ("YES" as const), attended: i % 4 !== 3 })),
+  });
+
+  // Generalversammlung with its calendar entry
+  const assembly = await db.event.create({
+    data: {
+      clubId: club.id,
+      title: "Generalversammlung",
+      description: "Tagesordnung im Einladungsschreiben",
+      location: "Gasthaus Lindner",
+      startsAt: soon(40, 19),
+    },
+  });
+  const lastYear = await db.meeting.create({
+    data: {
+      clubId: club.id,
+      title: `Generalversammlung ${year - 1}`,
+      startsAt: new Date(Date.UTC(year - 1, 2, 15, 18)),
+      location: "Gasthaus Lindner",
+      agenda: "Begrüßung\nBerichte\nEntlastung des Vorstands\nFestsetzung der Mitgliedsbeiträge\nAllfälliges",
+      minutes: "Anwesend: 32 Mitglieder. Die Versammlung ist beschlussfähig.\n\nDer Kassier berichtet über ein ausgeglichenes Jahr.",
+      invitationSentAt: new Date(Date.UTC(year - 1, 1, 20)),
+      invitationCount: 58,
+    },
+  });
+  await db.resolution.createMany({
+    data: [
+      {
+        clubId: club.id,
+        meetingId: lastYear.id,
+        position: 1,
+        text: "Der Vorstand wird einstimmig entlastet.",
+        result: "ANGENOMMEN",
+        votesYes: 32,
+        votesNo: 0,
+        votesAbstain: 0,
+      },
+      {
+        clubId: club.id,
+        meetingId: lastYear.id,
+        position: 2,
+        text: "Der Jahresbeitrag beträgt € 40, für Jugendliche € 25.",
+        result: "ANGENOMMEN",
+        votesYes: 29,
+        votesNo: 1,
+        votesAbstain: 2,
+      },
+    ],
+  });
+  await db.meeting.create({
+    data: {
+      clubId: club.id,
+      title: `Generalversammlung ${year}`,
+      startsAt: assembly.startsAt,
+      location: "Gasthaus Lindner",
+      agenda:
+        "Begrüßung und Feststellung der Beschlussfähigkeit\nBericht der Obfrau\nBericht des Kassiers\nBericht der Rechnungsprüfer\nNeuwahl des Vorstands\nAllfälliges",
+      eventId: assembly.id,
+    },
+  });
+
+  // fee categories (members with these amounts are in them)
+  const adults = await db.feeCategory.create({ data: { clubId: club.id, name: "Erwachsene", amount: 40, sortOrder: 1 } });
+  const youth = await db.feeCategory.create({ data: { clubId: club.id, name: "Jugend", amount: 25, sortOrder: 2 } });
+  await db.member.updateMany({ where: { clubId: club.id, fee: 40 }, data: { feeCategoryId: adults.id } });
+  await db.member.updateMany({ where: { clubId: club.id, fee: 25 }, data: { feeCategoryId: youth.id } });
+
+  // SEPA: creditor ID and a few mandates
+  await db.club.update({ where: { id: club.id }, data: { creditorId: "AT14ZZZ00000123456" } });
+  const mandates: [string, string][] = [
+    ["Bauer", "AT242011182221219800"],
+    ["Berger", "AT483200000012345864"],
+    ["Gruber", "AT611420020010999999"],
+  ];
+  for (const [last, iban] of mandates) {
+    const m = byLast(last);
+    await db.member.update({
+      where: { id: m.id },
+      data: { sepaIban: iban, sepaMandateRef: `MITGL-${m.id.slice(-10).toUpperCase()}-DEMO`, sepaMandateDate: new Date(Date.UTC(year, 0, 10)) },
+    });
+  }
+
+  // inventory with two loans
+  const horn = await db.inventoryItem.create({
+    data: { clubId: club.id, name: "Tenorhorn", category: "Instrumente", identifier: "4", condition: "gut", value: 2400, location: "Probelokal" },
+  });
+  await db.inventoryItem.create({ data: { clubId: club.id, name: "Klarinette B", category: "Instrumente", identifier: "11", condition: "neu", value: 1800 } });
+  await db.inventoryItem.create({ data: { clubId: club.id, name: "Tracht Damen", category: "Trachten", identifier: "Gr. 38" } });
+  const key = await db.inventoryItem.create({ data: { clubId: club.id, name: "Schlüssel Probelokal", category: "Schlüssel", identifier: "S2" } });
+  await db.loan.createMany({
+    data: [
+      { clubId: club.id, itemId: horn.id, memberId: byLast("Wagner").id, borrowerName: "Lena Wagner", lentAt: new Date(Date.UTC(year, 1, 1)) },
+      { clubId: club.id, itemId: key.id, memberId: byLast("Gruber").id, borrowerName: "Anna Gruber", lentAt: new Date(Date.UTC(year - 1, 8, 1)) },
     ],
   });
   await db.contact.create({ data: { clubId: club.id, name: "Marktgemeinde Grünbach", address: "Marktplatz 1\n4264 Grünbach", email: "gemeinde@demo.at" } });

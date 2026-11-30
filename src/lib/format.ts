@@ -100,3 +100,8 @@ export function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
+
+/** YYYY-MM-DD of a date-only value, for file names. */
+export function isoDateFile(value: Date) {
+  return value.toISOString().slice(0, 10);
+}

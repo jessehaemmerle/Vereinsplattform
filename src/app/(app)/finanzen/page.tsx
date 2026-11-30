@@ -1,7 +1,7 @@
 import { viennaYear } from "@/lib/format";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { Download, FileText, Plus } from "lucide-react";
+import { Banknote, Download, FileText, FileUp, Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
@@ -60,6 +60,16 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             <a href={`/api/finanzen/export?jahr=${year}`} className={buttonClass("secondary")}>
               <Download className="size-4" /> CSV {year}
             </a>
+            {canWrite && (
+              <LinkButton href="/finanzen/kontoauszug" variant="secondary">
+                <FileUp className="size-4" /> Kontoauszug
+              </LinkButton>
+            )}
+            {user.club.modules.includes("MITGLIEDER") && (
+              <LinkButton href="/finanzen/lastschrift" variant="secondary">
+                <Banknote className="size-4" /> Lastschrift
+              </LinkButton>
+            )}
             {canWrite && (
               <LinkButton href="/finanzen/neu">
                 <Plus className="size-4" /> Buchung erfassen

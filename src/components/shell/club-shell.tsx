@@ -13,6 +13,7 @@ import {
   Mail,
   NotebookPen,
   Package,
+  Gavel,
   Receipt,
   Inbox,
   Scale,
@@ -53,10 +54,12 @@ export function ClubShell({ user, children }: { user: CurrentUser; children: Rea
     if (user.role !== "MITGLIED") {
       add(true, { href: "/dashboard", label: "Übersicht", icon: <Gauge /> });
       add(modules.has("MITGLIEDER") && can(user.role, "members:read"), { href: "/mitglieder", label: "Mitglieder", icon: <Users /> });
+      add(modules.has("MITGLIEDER") && can(user.role, "members:read"), { href: "/inventar", label: "Inventar", icon: <Package /> });
       add(modules.has("FINANZEN") && can(user.role, "finance:read"), { href: "/finanzen", label: "Finanzen", icon: <Landmark /> });
       add(modules.has("FINANZEN") && can(user.role, "finance:read"), { href: "/rechnungen", label: "Rechnungen", icon: <Receipt /> });
       add(modules.has("EVENTS") && can(user.role, "events:read"), { href: "/events", label: "Termine", icon: <CalendarDays /> });
       add(modules.has("NOTIZEN") && can(user.role, "notes:read"), { href: "/notizen", label: "Notizen", icon: <NotebookPen /> });
+      add(modules.has("NOTIZEN") && can(user.role, "notes:read"), { href: "/versammlungen", label: "Versammlungen", icon: <Gavel /> });
       add(modules.has("DOKUMENTE") && can(user.role, "docs:read"), { href: "/dokumente", label: "Dokumente", icon: <FileText /> });
       add(modules.has("KOMMUNIKATION") && can(user.role, "mail:send"), { href: "/nachrichten", label: "Nachrichten", icon: <Mail /> });
     }

@@ -355,10 +355,25 @@ export async function sendInvoiceMail(issuer: Issuer, invoice: InvoiceWithItems,
     brand: issuer.kind === "club" ? mailBrand(issuer.club) : null,
     attachments: [{ filename: `${invoice.number}.pdf`, content: pdf, contentType: "application/pdf" }],
   });
-  if (sent) await db.invoice.update({ where: { id: invoice.id }, data: opts.reminder ? { remindedAt: new Date() } : { sentAt: new Date() } });
+  if (sent)
+    await db.invoice.update({
+      where: { id: invoice.id },
+      data: opts.reminder ? { remindedAt: new Date(), reminderCount: { increment: 1 } } : { sentAt: new Date() },
+    });
   return sent;
 }
 
 function formatEurPlain(cents: number) {
   return new Intl.NumberFormat("de-AT", { style: "currency", currency: "EUR" }).format(cents / 100);
+}
+
+/** Undoes a fee payment of a member for a year: reopens a paid fee invoice, removes the booking and the paid flag. */
+export async function revertFeePayment(issuer: Issuer & { kind: "club" }, memberId: string, year: number) {
+  const clubId = issuer.club.id;
+  const booking = await db.transaction.findFirst({ where: { clubId, memberId, feeYear: year, invoice: { status: "PAID" } }, select: { invoiceId: true } });
+  if (booking?.invoiceId) await unmarkPaid(issuer, booking.invoiceId);
+  await db.$transaction([
+    db.member.updateMany({ where: { id: memberId, clubId, feePaidYear: year }, data: { feePaidYear: null } }),
+    db.transaction.deleteMany({ where: { clubId, memberId, feeYear: year } }),
+  ]);
 }

@@ -18,7 +18,28 @@ import { mailBrand } from "@/lib/branding";
 import { viennaDay } from "@/lib/format";
 import { bookFeePayment, markPaid, unmarkPaid } from "@/lib/invoices";
 import { canStartNextFeeYear, currentFeeYear, startedEarly } from "@/lib/fee-year";
+import { mandateReference } from "@/lib/sepa";
 import { memberSchema } from "./schema";
+
+type SepaInput = { sepaIban: string | null; sepaBic: string | null; sepaHolder: string | null; sepaMandateDate: Date | null };
+
+/**
+ * Mandate fields from the member form. A new IBAN counts as a new mandate (new reference, so the next
+ * collection is a first one); removing the IBAN ends the mandate.
+ */
+function sepaChanges(existing: { id: string; sepaIban: string | null; sepaMandateRef: string | null }, input: SepaInput): Prisma.MemberUncheckedUpdateInput {
+  if (!input.sepaIban) {
+    return existing.sepaIban ? { sepaIban: null, sepaBic: null, sepaHolder: null, sepaMandateRef: null, sepaMandateDate: null, sepaMandateOnline: false } : {};
+  }
+  const changed = input.sepaIban !== existing.sepaIban;
+  return {
+    sepaIban: input.sepaIban,
+    sepaBic: input.sepaBic,
+    sepaHolder: input.sepaHolder,
+    sepaMandateDate: input.sepaMandateDate ?? viennaDay(),
+    ...(changed || !existing.sepaMandateRef ? { sepaMandateRef: mandateReference(existing.id), sepaMandateOnline: false } : {}),
+  };
+}
 
 function isUniqueViolation(e: unknown) {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -26,14 +47,23 @@ function isUniqueViolation(e: unknown) {
 
 export async function saveMember(memberId: string | null, _: FormState, formData: FormData): Promise<FormState> {
   let id = memberId;
+  let openLoans: string[] = [];
   try {
     const user = await writer("members:write", "MITGLIEDER");
     const parsed = memberSchema.safeParse(formObject(formData));
     if (!parsed.success) return fromZod(parsed.error);
-    const data = parsed.data;
+    const { sepaIban, sepaBic, sepaHolder, sepaMandateDate, ...rest } = parsed.data;
+    const data: typeof rest & Prisma.MemberUncheckedUpdateInput = rest;
+    if (data.feeCategoryId) {
+      // a category decides the amount
+      const category = await db.feeCategory.findFirst({ where: { id: data.feeCategoryId, clubId: user.clubId } });
+      if (!category) return { error: "Beitragskategorie nicht gefunden.", fieldErrors: { feeCategoryId: "Nicht gefunden" } };
+      data.fee = Number(category.amount);
+    }
     if (memberId) {
       const existing = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId }, include: { user: true } });
       if (!existing) return { error: "Mitglied nicht gefunden." };
+      Object.assign(data, sepaChanges(existing, { sepaIban, sepaBic, sepaHolder, sepaMandateDate }));
       const emailChanged = existing.email !== data.email;
       // The login email of a board account must never be changed from here (account takeover via password reset).
       if (emailChanged && existing.user && existing.user.role !== "MITGLIED" && existing.user.id !== user.id) {
@@ -48,9 +78,15 @@ export async function saveMember(memberId: string | null, _: FormState, formData
         }
       });
       await logActivity({ clubId: user.clubId, userId: user.id, action: "member_updated", detail: `${data.firstName} ${data.lastName}` });
+      if (data.status === "AUSGETRETEN") {
+        const loans = await db.loan.findMany({ where: { memberId, returnedAt: null }, include: { item: true } });
+        openLoans = loans.map((l) => l.item.name + (l.item.identifier ? ` Nr. ${l.item.identifier}` : ""));
+      }
     } else {
       await assertMemberCapacity(user.clubId);
-      const created = await db.member.create({ data: { ...data, clubId: user.clubId } });
+      const created = await db.member.create({ data: { ...rest, clubId: user.clubId } });
+      const sepa = sepaChanges(created, { sepaIban, sepaBic, sepaHolder, sepaMandateDate });
+      if (Object.keys(sepa).length) await db.member.update({ where: { id: created.id }, data: sepa });
       id = created.id;
       await logActivity({ clubId: user.clubId, userId: user.id, action: "member_created", detail: `${data.firstName} ${data.lastName}` });
     }
@@ -59,7 +95,8 @@ export async function saveMember(memberId: string | null, _: FormState, formData
       return { error: "Diese E-Mail-Adresse ist bereits bei einem anderen Mitglied hinterlegt.", fieldErrors: { email: "Bereits vergeben" } };
     return handleError(e);
   }
-  await flash(memberId ? "Änderungen gespeichert." : "Mitglied angelegt.");
+  if (openLoans.length) await flash(`Gespeichert. Achtung: hat noch ${openLoans.join(", ")} – bitte zurückholen.`, "error");
+  else await flash(memberId ? "Änderungen gespeichert." : "Mitglied angelegt.");
   revalidatePath("/mitglieder");
   redirect(`/mitglieder/${id}`);
 }

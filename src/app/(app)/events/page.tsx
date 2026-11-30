@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarPlus, MapPin, Plus } from "lucide-react";
+import { BarChart3, MapPin, Plus, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
@@ -7,7 +7,7 @@ import { formatEur } from "@/lib/format";
 import { clubUrl } from "@/lib/hosts";
 import { LinkButton } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader, Panel } from "@/components/ui/misc";
-import { CopyField } from "@/components/copy-field";
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
 
 export const metadata = { title: "Termine" };
 
@@ -24,6 +24,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     where: { clubId: user.clubId, startsAt: past ? { lt: now } : { gte: new Date(now.getTime() - 12 * 3_600_000) } },
     orderBy: { startsAt: past ? "desc" : "asc" },
     take: 200,
+    include: { responses: { select: { status: true, attended: true } } },
   });
   const canWrite = can(user.role, "events:write");
   const canMail = can(user.role, "mail:send") && user.club.modules.includes("KOMMUNIKATION");
@@ -33,11 +34,16 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       <PageHeader
         title="Termine"
         actions={
-          canWrite && (
-            <LinkButton href="/events/neu">
-              <Plus className="size-4" /> Termin anlegen
+          <>
+            <LinkButton href="/events/statistik" variant="secondary">
+              <BarChart3 className="size-4" /> Anwesenheit
             </LinkButton>
-          )
+            {canWrite && (
+              <LinkButton href="/events/neu">
+                <Plus className="size-4" /> Termin anlegen
+              </LinkButton>
+            )}
+          </>
         }
       />
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
@@ -89,13 +95,26 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                     <div className="mt-2 flex flex-wrap gap-2">
                       {!e.public && <Badge>intern</Badge>}
                       {e.cost && <Badge tone="danger">Kosten {formatEur(e.cost)}</Badge>}
+                      {e.rsvp && (
+                        <Badge tone="ok">
+                          {e.responses.filter((r) => r.status === "YES").length} zugesagt, {e.responses.filter((r) => r.status === "NO").length} abgesagt
+                        </Badge>
+                      )}
+                      {e.attendanceRecordedAt && <Badge tone="loden">{e.responses.filter((r) => r.attended).length} anwesend</Badge>}
                     </div>
                   </div>
-                  {canMail && !past && (
-                    <LinkButton href={`/events/${e.id}/einladen`} variant="secondary" size="sm" className="self-start">
-                      Einladen
-                    </LinkButton>
-                  )}
+                  <div className="flex flex-col items-end gap-2 self-start">
+                    {(e.rsvp || past || e.attendanceRecordedAt) && (
+                      <LinkButton href={`/events/${e.id}/teilnahme`} variant="secondary" size="sm">
+                        <Users className="size-4" /> Teilnahme
+                      </LinkButton>
+                    )}
+                    {canMail && !past && (
+                      <LinkButton href={`/events/${e.id}/einladen`} variant="secondary" size="sm">
+                        Einladen
+                      </LinkButton>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -105,10 +124,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           <p className="text-muted mb-3 text-sm">
             Diesen Link in Google Kalender, Outlook oder Apple Kalender als Abo hinzufügen. Sichtbar sind alle Termine, die für Mitglieder freigegeben sind.
           </p>
-          <CopyField value={clubUrl(user.club.slug, `/api/kalender/${user.club.calendarToken}`)} />
-          <p className="text-muted mt-3 flex items-center gap-2 text-sm">
-            <CalendarPlus className="size-4" /> Google: „Andere Kalender“ → „Per URL“
-          </p>
+          <CalendarSubscribe url={clubUrl(user.club.slug, `/api/kalender/${user.club.calendarToken}.ics`)} />
         </Panel>
       </div>
     </>

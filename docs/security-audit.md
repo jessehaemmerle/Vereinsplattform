@@ -137,3 +137,11 @@ Methode: Code-Review entlang der Einstiegspunkte, mechanische Prüfung aller Ser
 - Kein Penetrationstest gegen ein Produktivsystem, keine Prüfung des Servers selbst (SSH, Firewall, Backups, Betriebssystem-Updates).
 - Die Zustellbarkeit von E-Mails (SPF, DKIM, DMARC der Absenderdomain) muss beim Mailanbieter eingerichtet werden.
 - Backups von `db_data` und `uploads` sollten verschlüsselt und außerhalb des Servers liegen; das ist nicht Teil des Repositories.
+
+## Nachtrag: Lastschrift, Kontoauszug, Inventar, Versammlungen
+
+- **Mandantentrennung:** Alle neuen Aktionen und Routen (Beitragskategorien, Zu-/Absagen, Anwesenheit, Inventar, Versammlungen, Protokoll-PDF, Lastschrift, Kontoauszug) laden Datensätze nur mit der `clubId` des angemeldeten Vereins; Mitglieder, Rechnungen und Kategorien aus Formularen werden gegen den Verein geprüft.
+- **Rechte:** Lastschrift und Kontoauszug brauchen `finance:write` (Admin, Kassier), die SEPA-Datei ebenso. Inventar folgt `members:write`, Versammlungen `notes:write`, Einladungen `mail:send`. Mitglieder antworten nur auf freigegebene Termine ihres Vereins vor Beginn.
+- **Bankdaten:** IBANs werden per Prüfziffer (mod 97) validiert, Gläubiger-IDs ebenso. Die Bankdatei wird bei jedem Download aus der Datenbank erzeugt und nicht gespeichert; alle Texte darin sind auf den SEPA-Zeichensatz beschränkt und XML-maskiert.
+- **Kontoauszug:** Upload höchstens 2 MB, nur Text (XML/CSV); die Datei wird nicht abgelegt, nur die erkannten Zeilen. Der XML-Leser wertet keine Entitäten oder DTDs aus (kein XXE). Ein Fingerabdruck je Zeile verhindert doppelte Buchungen.
+- **Automatische Erinnerungen:** nur für ausgestellte, überfällige Rechnungen mit E-Mail-Adresse, nur bei aktiver Lizenz, höchstens die eingestellte Anzahl.
