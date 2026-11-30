@@ -48,6 +48,15 @@ Rechtliche Seiten: `/impressum`, `/datenschutz`, `/nutzungsbedingungen`, `/auftr
 - Was die Texte zusagen, muss der Betrieb auch einhalten, vor allem regelmäßige Backups und die Löschung 30 Tage nach Vertragsende.
 - Die Screenshots der Startseite erzeugt `npx tsx scripts/landing-screenshots.ts` aus den Demo-Daten neu.
 
+## Hilfe (Anwender-Wiki)
+
+Unter `wiki.<BASE_DOMAIN>` läuft eine öffentliche Hilfe mit Anleitungen für Vorstand und Mitglieder: Themenübersicht, Suche, Inhaltsverzeichnis je Artikel und Bilder aus der Anwendung.
+
+- **Verlinkt** von der Startseite (Kopfzeile, Vereinsjahr, Fragen, Fußzeile), von der Anmeldeseite und in der Vereinsverwaltung: „Hilfe zu dieser Seite“ in der Seitenleiste öffnet den Artikel zur aktuellen Seite.
+- **Inhalte** sind Markdown-Dateien in `content/wiki/<artikel>.md` (Kopf mit `title` und `description`). Reihenfolge und Abschnitte stehen in `src/lib/wiki-nav.ts`, dort auch, welche App-Seite zu welchem Artikel führt. Ein Test prüft, dass jeder Artikel existiert und alle Links und Bilder auflösen.
+- **Bilder** liegen in `public/hilfe-bilder/`. `npx tsx scripts/wiki-screenshots.ts` erzeugt sie aus den Demo-Daten neu (App mit `BASE_DOMAIN=localhost:3000`, vorher `npm run db:seed`).
+- **Betrieb:** nichts zu tun – der DNS-Wildcard-Eintrag deckt `wiki.` ab, Caddy holt das Zertifikat automatisch. `wiki` ist als Vereinsadresse reserviert.
+
 ## Mandanten und White Label
 
 Jeder Verein hat eine eigene Subdomain und ein eigenes Erscheinungsbild:
@@ -56,6 +65,7 @@ Jeder Verein hat eine eigene Subdomain und ein eigenes Erscheinungsbild:
 |---|---|
 | `<BASE_DOMAIN>` | Startseite: Verein über seine Adresse finden (keine öffentliche Vereinsliste) |
 | `admin.<BASE_DOMAIN>` | Super-Admin-Panel: Vereine, Lizenzen, Pakete |
+| `wiki.<BASE_DOMAIN>` | Hilfe mit Anleitungen für Vorstand und Mitglieder |
 | `<verein>.<BASE_DOMAIN>` | Anmeldung, Vereinsverwaltung und Mitgliederbereich des Vereins |
 
 - **Getrennte Sitzungen:** Ein Login gilt nur auf der eigenen Subdomain. Zugangsdaten eines Vereins funktionieren bei keinem anderen Verein, und das Super-Admin-Panel gibt es nur auf `admin.`.

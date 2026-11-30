@@ -6,6 +6,7 @@ describe("parseHost", () => {
   it("recognises root, admin and club hosts", () => {
     expect(parseHost("vereine.example.at", base)).toEqual({ kind: "root" });
     expect(parseHost("ADMIN.vereine.example.at", base)).toEqual({ kind: "admin" });
+    expect(parseHost("wiki.vereine.example.at", base)).toEqual({ kind: "wiki" });
     expect(parseHost("musikverein.vereine.example.at", base)).toEqual({ kind: "club", slug: "musikverein" });
   });
   it("rejects foreign, nested and reserved hosts", () => {
@@ -23,6 +24,7 @@ describe("parseHost", () => {
     expect(isValidSlug("sv-gruenbach")).toBe(true);
     expect(isValidSlug("-x")).toBe(false);
     expect(isValidSlug("admin")).toBe(false);
+    expect(isValidSlug("wiki")).toBe(false);
     expect(isValidSlug("Groß")).toBe(false);
   });
 });

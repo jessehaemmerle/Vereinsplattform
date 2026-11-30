@@ -1,33 +1,62 @@
-import { CalendarDays, Check, FileText, KeyRound, Landmark, Lock, Mail, Server, ShieldCheck, Users } from "lucide-react";
+import { BookOpen, Check, KeyRound, Lock, Server, ShieldCheck } from "lucide-react";
 import { db } from "@/lib/db";
-import { baseDomain } from "@/lib/hosts";
+import { baseDomain, wikiUrl } from "@/lib/hosts";
 import { formatEur } from "@/lib/format";
 import { formToken } from "@/lib/form-token";
 import { getPlatformSettings } from "@/lib/legal";
 import { MODULE_LABELS } from "@/lib/modules";
 import { ClubFinderForm } from "@/app/club-finder";
 import { InquiryForm } from "./inquiry-form";
+import { ClubSwitcher } from "./club-switcher";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 
-const FEATURES = [
+/** The club year: what the board does when, and which part of the platform helps. A real sequence, hence the months. */
+const YEAR = [
   {
-    icon: Users,
-    title: "Mitglieder",
-    text: "Alle Daten an einem Ort, Import aus Excel, Status, Funktionen und Geburtstage. Kein Abgleich mehr zwischen drei Listen.",
+    when: "Jänner",
+    title: "Beiträge vorschreiben",
+    text: "Beitragsrechnungen für alle Mitglieder in einem Durchgang, mit QR-Code für die Banking-App. Wer zahlt, ist automatisch als bezahlt verbucht.",
+    help: "beitragsrechnungen",
   },
   {
-    icon: Check,
-    title: "Beiträge",
-    text: "Mit einem Klick als bezahlt markieren – die Einnahme landet automatisch im Kassabuch. Offene Beiträge auf einen Blick.",
+    when: "März",
+    title: "Zur Generalversammlung einladen",
+    text: "Termin anlegen, Einladung an alle Aktiven – jede Person bekommt eine eigene E-Mail, der Termin landet im Handy-Kalender.",
+    help: "termine-und-kalender",
   },
-  { icon: Landmark, title: "Kassabuch", text: "Einnahmen und Ausgaben mit Kategorien, Jahresübertrag und Jahresabschluss als PDF für die Kassaprüfung." },
-  { icon: CalendarDays, title: "Termine", text: "Proben, Spiele, Versammlungen. Einladungen per E-Mail und ein Kalender-Link für Handy und Outlook." },
-  { icon: Mail, title: "Rundschreiben", text: "An alle Aktiven oder nur an Mitglieder mit offenem Beitrag. Jede Person bekommt eine eigene E-Mail." },
   {
-    icon: FileText,
-    title: "Mitgliederbereich",
-    text: "Mitglieder sehen ihren Beitrag, Termine und freigegebene Dokumente und halten ihre Adresse selbst aktuell.",
+    when: "Juli",
+    title: "Das Sommerfest abrechnen",
+    text: "Rechnungen an Gemeinde und Sponsoren mit fortlaufender Nummer, Ausgaben und Einnahmen im Kassabuch nach Kategorien.",
+    help: "rechnungen-schreiben",
   },
+  {
+    when: "Oktober",
+    title: "Mitgliederstand pflegen",
+    text: "Neue Mitglieder aus der Excel-Liste übernehmen, Austritte vermerken. Adressen halten die Mitglieder im eigenen Bereich selbst aktuell.",
+    help: "mitglieder-importieren",
+  },
+  {
+    when: "Dezember",
+    title: "Kassaprüfung",
+    text: "Jahresabschluss und Buchungsjournal mit laufendem Kassastand als PDF – mit eurem Logo im Briefkopf. Der Endbestand wird zum Anfangsbestand.",
+    help: "berichte-und-jahresabschluss",
+  },
+];
+
+const ALSO = [
+  "Dokumente für Mitglieder freigeben",
+  "Vorstandsnotizen",
+  "Rollen für Kassier und Schriftführer",
+  "CSV-Export",
+  "Mitgliederbereich",
+  "Hell- und Dunkelmodus",
+];
+
+const STEPS = [
+  { title: "Anfragen", text: "Formular unten ausfüllen. Wir melden uns innerhalb weniger Tage." },
+  { title: "Bereich bekommen", text: "Wir richten euren Verein unter eigener Adresse ein. Ihr bekommt einen Einladungslink oder ein Einmal-Passwort." },
+  { title: "Loslegen", text: "Farben und Logo wählen, Mitgliederliste aus Excel importieren, Vorstand einladen – an einem Abend erledigt." },
 ];
 
 const SECURITY = [
@@ -40,7 +69,7 @@ const SECURITY = [
 const FAQ: [string, string][] = [
   [
     "Brauchen wir dafür technisches Wissen?",
-    "Nein. Wir richten euren Bereich ein, ihr bekommt einen Link zum Festlegen des Passworts. Die Mitgliederliste importiert ihr aus Excel.",
+    "Nein. Wir richten euren Bereich ein, ihr bekommt einen Einladungslink oder ein Einmal-Passwort. Die Mitgliederliste importiert ihr aus Excel, und für jede Aufgabe gibt es eine bebilderte Anleitung in der Hilfe.",
   ],
   [
     "Können wir unsere bestehenden Daten übernehmen?",
@@ -96,19 +125,19 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
     <div className="bg-paper text-ink">
       <SiteHeader />
       <main>
-        {/* Hero */}
+        {/* Hero: the same platform in two clubs' colours */}
         <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 pt-14 pb-20 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:pt-20">
           <div>
-            <h1 className="text-[40px] leading-[1.05] font-semibold tracking-[-0.025em] sm:text-[56px]">Die Vereinsverwaltung, die am Abend fertig wird.</h1>
+            <h1 className="text-[40px] leading-[1.03] font-semibold tracking-[-0.03em] sm:text-[52px] lg:text-[48px] xl:text-[56px]">Die Vereinsverwaltung, die am Abend fertig wird.</h1>
             <p className="text-muted mt-6 max-w-xl text-lg leading-relaxed">
-              Mitglieder, Beiträge, Kassabuch und Termine an einem Ort – mit eigener Adresse und im Erscheinungsbild eures Vereins. Für alle, die Vereinsarbeit
-              ehrenamtlich neben dem Beruf machen.
+              Mitglieder, Beiträge, Kassabuch, Rechnungen und Termine an einem Ort – unter eurer eigenen Adresse und in den Farben eures Vereins. Für alle, die
+              Vereinsarbeit ehrenamtlich neben dem Beruf machen.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href="#anfrage" className="bg-loden hover:bg-loden-strong inline-flex h-11 items-center rounded-md px-5 font-medium text-white">
                 Zugang für euren Verein anfragen
               </a>
-              <a href="#funktionen" className="border-line bg-surface hover:border-loden inline-flex h-11 items-center rounded-md border px-5 font-medium">
+              <a href="#vereinsjahr" className="border-line bg-surface hover:border-loden inline-flex h-11 items-center rounded-md border px-5 font-medium">
                 Funktionen ansehen
               </a>
             </div>
@@ -124,60 +153,72 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
               </li>
             </ul>
           </div>
-          <Screenshot
-            src="/landing/dashboard-musikverein.webp"
-            alt="Übersicht eines Musikvereins mit Kassastand, Mitgliedern und nächsten Terminen"
-            url={`musikverein-gruenbach.${domain}`}
-            priority
+          <ClubSwitcher
+            domain={domain}
+            clubs={[
+              {
+                slug: "musikverein-gruenbach",
+                name: "Musikverein",
+                color: "#7a1f2b",
+                src: "/landing/dashboard-musikverein.webp",
+                alt: "Übersicht eines Musikvereins in Weinrot mit Kassastand, Mitgliedern und nächsten Terminen",
+              },
+              {
+                slug: "sportunion-tal",
+                name: "Sportunion",
+                color: "#0b5cad",
+                src: "/landing/dashboard-sportunion.webp",
+                alt: "Dieselbe Übersicht bei einer Sportunion in Blau",
+              },
+            ]}
           />
         </section>
 
-        {/* Features */}
-        <section id="funktionen" className="border-line bg-surface scroll-mt-16 border-y">
+        {/* The club year */}
+        <section id="vereinsjahr" className="border-line bg-surface scroll-mt-16 border-y">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-8">
-            <h2 className="max-w-2xl text-[32px] leading-tight font-semibold tracking-[-0.015em]">Was der Vorstand jeden Monat braucht – und nicht mehr.</h2>
-            <dl className="border-line mt-12 grid gap-px overflow-hidden rounded-lg border bg-[var(--line)] sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map((f) => (
-                <div key={f.title} className="bg-surface p-6">
-                  <dt className="flex items-center gap-3 font-semibold">
-                    <f.icon className="text-loden size-5" /> {f.title}
-                  </dt>
-                  <dd className="text-muted mt-2 leading-relaxed">{f.text}</dd>
-                </div>
+            <h2 className="max-w-2xl text-[32px] leading-tight font-semibold tracking-[-0.015em]">Ein Vereinsjahr, an einem Ort.</h2>
+            <p className="text-muted mt-3 max-w-2xl text-lg">Was der Vorstand übers Jahr erledigt – und wo die Plattform dabei Arbeit abnimmt.</p>
+            <ol className="mt-12 grid gap-10 lg:grid-cols-5 lg:gap-6">
+              {YEAR.map((y) => (
+                <li key={y.when} className="border-loden relative border-l-2 pl-5 lg:border-t-2 lg:border-l-0 lg:pt-5 lg:pl-0">
+                  <span className="bg-loden absolute top-0 -left-[7px] size-3 rounded-full lg:-top-[7px] lg:left-0" aria-hidden />
+                  <p className="text-loden text-[15px] font-semibold">{y.when}</p>
+                  <h3 className="mt-1 text-lg leading-snug font-semibold">{y.title}</h3>
+                  <p className="text-muted mt-2 leading-relaxed">{y.text}</p>
+                  <a href={wikiUrl(`/${y.help}`)} className="text-loden mt-3 inline-block text-sm underline-offset-4 hover:underline">
+                    So geht’s
+                  </a>
+                </li>
               ))}
-            </dl>
-            <div className="mt-14 grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,4fr)]">
-              <Screenshot
-                src="/landing/finanzen.webp"
-                alt="Kassabuch mit Einnahmen, Ausgaben und PDF-Berichten"
-                url={`musikverein-gruenbach.${domain}/finanzen`}
-              />
-              <div>
-                <h3 className="text-xl font-semibold">Kassaprüfung ohne Schuhschachtel</h3>
-                <p className="text-muted mt-3 leading-relaxed">
-                  Jede Buchung mit Datum, Kategorie und Beleg-Beschreibung. Der Jahresabschluss, das Buchungsjournal mit laufendem Kassastand und die Summen je
-                  Kategorie sind jederzeit als PDF da – mit eurem Logo im Briefkopf.
-                </p>
-              </div>
-            </div>
+            </ol>
+            <p className="text-muted mt-12 flex flex-wrap gap-x-2 gap-y-1">
+              <span className="text-ink font-medium">Außerdem dabei:</span>
+              {ALSO.map((a, i) => (
+                <span key={a}>
+                  {a}
+                  {i < ALSO.length - 1 ? "," : "."}
+                </span>
+              ))}
+            </p>
           </div>
         </section>
 
-        {/* White label */}
+        {/* Invoices */}
         <section className="mx-auto max-w-6xl px-4 py-24 sm:px-8">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]">
             <div>
-              <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">Eure Adresse. Eure Farben.</h2>
+              <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">Rechnungen, die bezahlt werden.</h2>
               <p className="text-muted mt-4 leading-relaxed">
-                Jeder Verein bekommt eine eigene Adresse unter {domain} und gestaltet sie selbst: Farben, Schrift, Logo und die Anmeldeseite. Auch E-Mails und
-                PDF-Berichte tragen euren Namen.
+                Ständchen bei der Firmenfeier, Saalmiete, Sponsoring: Rechnungen mit allen Pflichtangaben, fortlaufender Nummer und eurem Logo. Der QR-Code
+                füllt in der Banking-App Betrag und Verwendungszweck aus – und ist das Geld da, steht es mit einem Klick im Kassabuch.
               </p>
               <ul className="mt-6 space-y-2">
                 {[
-                  "Farben mit automatischer Lesbarkeits-Prüfung",
-                  "Logo, Browser-Symbol, eigenes Anmeldebild",
-                  "E-Mails mit eurem Namen als Absender",
-                  "Hell- und Dunkelmodus",
+                  "Empfänger-Adressbuch für Gemeinde und Sponsoren",
+                  "Mitgliedsbeiträge als Rechnung vorschreiben",
+                  "Zahlungserinnerung und Storno per Knopfdruck",
+                  "Nicht steuerbar, Kleinunternehmer oder mit Umsatzsteuer",
                 ].map((t) => (
                   <li key={t} className="flex items-start gap-2">
                     <Check className="text-loden mt-1 size-4 shrink-0" /> {t}
@@ -185,19 +226,42 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
                 ))}
               </ul>
             </div>
-            <div className="relative pb-16 sm:pb-24">
+            <div className="relative">
               <Screenshot
-                src="/landing/dashboard-musikverein.webp"
-                alt="Musikverein mit weinroter Gestaltung"
-                url={`musikverein-gruenbach.${domain}`}
-                className="w-[82%]"
+                src="/landing/beitragsrechnungen.webp"
+                alt="Beitragsrechnungen: alle Mitglieder eines Jahres mit Beitrag und Rechnungsstatus"
+                url={`musikverein-gruenbach.${domain}/rechnungen/beitraege`}
+                className="w-[88%]"
               />
-              <Screenshot
-                src="/landing/dashboard-sportunion.webp"
-                alt="Die gleiche Ansicht bei einer Sportunion in Blau"
-                url={`sportunion-tal.${domain}`}
-                className="absolute right-0 bottom-0 w-[70%]"
-              />
+              <figure className="border-line absolute -right-2 -bottom-10 w-[46%] overflow-hidden rounded-md border bg-white shadow-[0_24px_60px_-24px_rgba(24,33,28,0.55)] sm:right-0">
+                {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP, served as static file */}
+                <img
+                  src="/landing/rechnung.webp"
+                  alt="Rechnung als PDF mit Zahlungsinformationen und QR-Code"
+                  width={1600}
+                  height={1347}
+                  loading="lazy"
+                  className="h-auto w-full"
+                />
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        {/* Cash audit */}
+        <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-8">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,4fr)]">
+            <Screenshot
+              src="/landing/finanzen.webp"
+              alt="Kassabuch mit Einnahmen, Ausgaben und PDF-Berichten"
+              url={`musikverein-gruenbach.${domain}/finanzen`}
+            />
+            <div>
+              <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">Kassaprüfung ohne Schuhschachtel.</h2>
+              <p className="text-muted mt-4 leading-relaxed">
+                Jede Buchung mit Datum, Kategorie und Beleg-Beschreibung. Beiträge, Termin-Kosten und bezahlte Rechnungen buchen sich selbst. Jahresabschluss,
+                Buchungsjournal und Summen je Kategorie sind jederzeit als PDF da.
+              </p>
             </div>
           </div>
         </section>
@@ -218,6 +282,24 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
               ))}
             </div>
           </div>
+        </section>
+
+        {/* Getting started: a real sequence */}
+        <section className="mx-auto max-w-6xl px-4 pt-24 sm:px-8">
+          <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">So startet ihr</h2>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3">
+            {STEPS.map((step, i) => (
+              <li key={step.title} className="flex gap-4">
+                <span className="border-loden text-loden flex size-10 shrink-0 items-center justify-center rounded-full border-2 font-semibold" aria-hidden>
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="text-lg font-semibold">{step.title}</h3>
+                  <p className="text-muted mt-1 leading-relaxed">{step.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </section>
 
         {/* Pricing */}
@@ -279,21 +361,47 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
 
         {/* FAQ */}
         <section id="fragen" className="border-line bg-surface scroll-mt-16 border-y">
-          <div className="mx-auto max-w-3xl px-4 py-20 sm:px-8">
-            <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">Häufige Fragen</h2>
-            <div className="divide-line border-line mt-8 divide-y border-y">
-              {FAQ.map(([q, a]) => (
-                <details key={q} className="group py-4">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
-                    {q}
-                    <span className="text-loden text-xl transition-transform group-open:rotate-45" aria-hidden>
-                      +
-                    </span>
-                  </summary>
-                  <p className="text-muted mt-3 leading-relaxed">{a}</p>
-                </details>
-              ))}
+          <div className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
+            <div>
+              <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">Häufige Fragen</h2>
+              <div className="divide-line border-line mt-8 divide-y border-y">
+                {FAQ.map(([q, a]) => (
+                  <details key={q} className="group py-4">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
+                      {q}
+                      <span className="text-loden text-xl transition-transform group-open:rotate-45" aria-hidden>
+                        +
+                      </span>
+                    </summary>
+                    <p className="text-muted mt-3 leading-relaxed">{a}</p>
+                  </details>
+                ))}
+              </div>
             </div>
+            <aside className="bg-rail text-rail-ink h-fit rounded-lg p-6">
+              <BookOpen className="size-6 opacity-90" aria-hidden />
+              <h2 className="mt-4 text-xl font-semibold">Anleitungen für jede Aufgabe</h2>
+              <p className="text-rail-ink/75 mt-2 leading-relaxed">Schritt für Schritt und mit Bildern – für Vorstand und Mitglieder, öffentlich lesbar.</p>
+              <ul className="mt-5 space-y-2">
+                {(
+                  [
+                    ["erste-schritte", "Erste Schritte für den Vorstand"],
+                    ["mitglieder-importieren", "Mitgliederliste aus Excel übernehmen"],
+                    ["beitragsrechnungen", "Beiträge vorschreiben"],
+                    ["mitgliederbereich", "Was Mitglieder sehen"],
+                  ] as const
+                ).map(([slug, label]) => (
+                  <li key={slug}>
+                    <a href={wikiUrl(`/${slug}`)} className="underline-offset-4 hover:underline">
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <a href={wikiUrl("/")} className="bg-rail-ink text-rail mt-6 inline-flex h-10 items-center rounded-md px-4 font-medium">
+                Zur Hilfe
+              </a>
+            </aside>
           </div>
         </section>
 

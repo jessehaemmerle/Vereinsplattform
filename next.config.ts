@@ -5,6 +5,8 @@ const buildWorkers = Number(process.env.NEXT_BUILD_CPUS) > 0 ? Math.floor(Number
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // the user guide reads its Markdown at runtime: ship it with the standalone build
+  outputFileTracingIncludes: { "/wiki/**": ["./content/wiki/**/*"] },
   // the Docker build skips the type check (CI runs it) – see Dockerfile, build arg TYPECHECK
   typescript: { ignoreBuildErrors: process.env.NEXT_SKIP_TYPECHECK === "1" },
   experimental: {

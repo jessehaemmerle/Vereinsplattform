@@ -2,7 +2,7 @@ import { getTenant } from "@/lib/tenant";
 import { assetUrl } from "@/lib/branding";
 import { BrandLogo } from "@/components/brand-logo";
 import { platformName } from "@/lib/platform";
-import { rootUrl } from "@/lib/hosts";
+import { rootUrl, wikiUrl } from "@/lib/hosts";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const tenant = await getTenant();
@@ -51,6 +51,9 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         </div>
         <p className="text-muted/70 mt-16 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
           <span>powered by {platformName()}</span>
+          <a href={wikiUrl("/anmelden")} target="_blank" rel="noreferrer" className="hover:text-ink">
+            Hilfe zur Anmeldung
+          </a>
           <a href={rootUrl("/impressum")} className="hover:text-ink">
             Impressum
           </a>

@@ -2,12 +2,13 @@
  * Host <-> tenant mapping. Pure functions, usable in proxy, server code and tests.
  *   <BASE_DOMAIN>          root: club finder
  *   admin.<BASE_DOMAIN>    platform administration
+ *   wiki.<BASE_DOMAIN>     user guide (public)
  *   <slug>.<BASE_DOMAIN>   one club
  */
-export const RESERVED_SLUGS = new Set(["admin", "www", "api", "app", "mail", "smtp", "static", "assets", "status", "help", "support", "login"]);
+export const RESERVED_SLUGS = new Set(["admin", "wiki", "www", "api", "app", "mail", "smtp", "static", "assets", "status", "help", "support", "login"]);
 export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 
-export type HostKind = { kind: "root" } | { kind: "admin" } | { kind: "club"; slug: string } | { kind: "unknown" };
+export type HostKind = { kind: "root" } | { kind: "admin" } | { kind: "wiki" } | { kind: "club"; slug: string } | { kind: "unknown" };
 
 export function baseDomain() {
   return (process.env.BASE_DOMAIN ?? "localhost:3000")
@@ -31,6 +32,7 @@ export function parseHost(rawHost: string | null | undefined, base = baseDomain(
   if (!host.endsWith(suffix)) return { kind: "unknown" };
   const label = host.slice(0, -suffix.length);
   if (label === "admin") return { kind: "admin" };
+  if (label === "wiki") return { kind: "wiki" };
   if (!SLUG_PATTERN.test(label) || RESERVED_SLUGS.has(label)) return { kind: "unknown" };
   return { kind: "club", slug: label };
 }
@@ -49,6 +51,11 @@ export function clubUrl(slug: string, path = "/") {
 
 export function adminUrl(path = "/admin") {
   return `${protocol()}://admin.${baseDomain()}${path}`;
+}
+
+/** The user guide; path is the article, e.g. "/mitglieder-importieren". */
+export function wikiUrl(path = "/") {
+  return `${protocol()}://wiki.${baseDomain()}${path}`;
 }
 
 export function rootUrl(path = "/") {
