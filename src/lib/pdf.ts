@@ -147,3 +147,85 @@ export async function renderReport(opts: { title: string; subtitle: string; summ
   });
   return doc.save();
 }
+
+/** Splits text into lines that fit the width (words longer than a line are cut). */
+export function wrapText(text: string, width: number, measure: (t: string) => number) {
+  const out: string[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const paragraph = safe(raw.replace(/\t/g, " "));
+    if (!paragraph.trim()) {
+      out.push("");
+      continue;
+    }
+    let line = "";
+    for (const word of paragraph.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (measure(next) <= width) {
+        line = next;
+        continue;
+      }
+      if (line) out.push(line);
+      let rest = word;
+      while (measure(rest) > width && rest.length > 1) {
+        let cut = rest.length - 1;
+        while (cut > 1 && measure(rest.slice(0, cut)) > width) cut--;
+        out.push(rest.slice(0, cut));
+        rest = rest.slice(cut);
+      }
+      line = rest;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+export type TextBlock = { heading?: string; text: string };
+
+/** Running text document (minutes, letters): headings and wrapped paragraphs, same letterhead as reports. */
+export async function renderDocument(opts: { title: string; subtitle: string; blocks: TextBlock[]; brand?: PdfBrand }) {
+  const doc = await PDFDocument.create();
+  doc.setTitle(opts.title);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const accent = opts.brand ? hexToRgb(opts.brand.color) : ACCENT;
+  let page: PDFPage = doc.addPage(A4);
+  let y = A4[1] - MARGIN;
+  if (opts.brand) page.drawRectangle({ x: 0, y: A4[1] - 8, width: A4[0], height: 8, color: accent });
+  const width = A4[0] - 2 * MARGIN;
+  const ensure = (h: number) => {
+    if (y - h < MARGIN + 20) {
+      page = doc.addPage(A4);
+      y = A4[1] - MARGIN;
+    }
+  };
+
+  for (const line of wrapText(opts.title, width, (t) => bold.widthOfTextAtSize(t, 18))) {
+    page.drawText(line, { x: MARGIN, y: y - 18, size: 18, font: bold, color: INK });
+    y -= 24;
+  }
+  y -= 4;
+  page.drawText(safe(opts.subtitle), { x: MARGIN, y, size: 10, font, color: MUTED });
+  y -= 28;
+
+  for (const block of opts.blocks) {
+    if (block.heading) {
+      ensure(40);
+      page.drawText(safe(block.heading), { x: MARGIN, y, size: 12, font: bold, color: accent });
+      y -= 18;
+    }
+    for (const line of wrapText(block.text, width, (t) => font.widthOfTextAtSize(t, 10))) {
+      ensure(14);
+      if (line) page.drawText(line, { x: MARGIN, y, size: 10, font, color: INK });
+      y -= 14;
+    }
+    y -= 12;
+  }
+
+  const pages = doc.getPages();
+  pages.forEach((p, i) => {
+    const label = `Seite ${i + 1} von ${pages.length}`;
+    p.drawText(`powered by ${platformName()}`, { x: MARGIN, y: 24, size: 7, font, color: MUTED });
+    p.drawText(label, { x: A4[0] - MARGIN - font.widthOfTextAtSize(label, 8), y: 24, size: 8, font, color: MUTED });
+  });
+  return doc.save();
+}

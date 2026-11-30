@@ -114,7 +114,7 @@ export function InvoiceSummary({
             ...(invoice.taxCents ? ([["davon USt", formatEur(invoice.taxCents / 100)]] as [string, string][]) : []),
             ...(invoice.paidAt ? ([["Bezahlt am", formatDate(invoice.paidAt)]] as [string, string][]) : []),
             ["Versendet", invoice.sentAt ? formatDateTime(invoice.sentAt) : "noch nicht"],
-            ...(invoice.remindedAt ? ([["Erinnert", formatDateTime(invoice.remindedAt)]] as [string, string][]) : []),
+            ...(invoice.remindedAt ? ([["Erinnert", `${formatDateTime(invoice.remindedAt)} (${invoice.reminderCount}×)`]] as [string, string][]) : []),
             ...(related
               ? ([
                   [

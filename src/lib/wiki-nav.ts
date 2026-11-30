@@ -6,10 +6,13 @@ export type WikiSection = { title: string; slugs: string[] };
 
 export const WIKI_SECTIONS: WikiSection[] = [
   { title: "Erste Schritte", slugs: ["erste-schritte", "anmelden", "zwei-faktor-anmeldung", "rollen-und-rechte", "uebersicht"] },
-  { title: "Mitglieder", slugs: ["mitglieder-verwalten", "mitglieder-importieren", "beitraege", "mitgliederbereich"] },
-  { title: "Finanzen", slugs: ["kassabuch", "berichte-und-jahresabschluss"] },
-  { title: "Rechnungen", slugs: ["rechnungen-schreiben", "beitragsrechnungen", "rechnungseinstellungen", "rechnungen-der-plattform"] },
-  { title: "Termine und Kommunikation", slugs: ["termine-und-kalender", "rundschreiben-und-vorlagen", "dokumente", "notizen"] },
+  { title: "Mitglieder", slugs: ["mitglieder-verwalten", "mitglieder-importieren", "beitraege", "beitragskategorien", "mitgliederbereich", "inventar"] },
+  { title: "Finanzen", slugs: ["kassabuch", "kontoauszug-import", "lastschrift", "berichte-und-jahresabschluss"] },
+  { title: "Rechnungen", slugs: ["rechnungen-schreiben", "beitragsrechnungen", "rechnungseinstellungen", "zahlungserinnerungen", "rechnungen-der-plattform"] },
+  {
+    title: "Termine und Kommunikation",
+    slugs: ["termine-und-kalender", "zu-und-absagen", "versammlungen", "rundschreiben-und-vorlagen", "dokumente", "notizen"],
+  },
   { title: "Einstellungen", slugs: ["vereinsdaten-und-zugaenge", "erscheinungsbild", "lizenz"] },
   { title: "Hilfe", slugs: ["haeufige-fragen"] },
 ];
@@ -20,6 +23,12 @@ export const WIKI_SLUGS = WIKI_SECTIONS.flatMap((s) => s.slugs);
 const HELP_FOR_PATH: [string, string][] = [
   ["/dashboard", "uebersicht"],
   ["/mitglieder/import", "mitglieder-importieren"],
+  ["/mitglieder/beitragskategorien", "beitragskategorien"],
+  ["/inventar", "inventar"],
+  ["/finanzen/lastschrift", "lastschrift"],
+  ["/finanzen/kontoauszug", "kontoauszug-import"],
+  ["/events/statistik", "zu-und-absagen"],
+  ["/versammlungen", "versammlungen"],
   ["/mitglieder", "mitglieder-verwalten"],
   ["/finanzen", "kassabuch"],
   ["/rechnungen/beitraege", "beitragsrechnungen"],
@@ -38,7 +47,8 @@ const HELP_FOR_PATH: [string, string][] = [
 ];
 
 export function helpSlugFor(pathname: string): string | null {
-  const match = HELP_FOR_PATH.filter(([prefix]) => pathname === prefix || pathname.startsWith(prefix + "/") || pathname.startsWith(prefix + "-"))
-    .sort((a, b) => b[0].length - a[0].length)[0];
+  const match = HELP_FOR_PATH.filter(([prefix]) => pathname === prefix || pathname.startsWith(prefix + "/") || pathname.startsWith(prefix + "-")).sort(
+    (a, b) => b[0].length - a[0].length,
+  )[0];
   return match?.[1] ?? null;
 }

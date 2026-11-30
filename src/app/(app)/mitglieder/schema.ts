@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zf } from "@/lib/form";
+import { bicField, ibanField } from "@/lib/sepa";
 
 export const memberSchema = z.object({
   firstName: zf.text("Vorname", 80),
@@ -15,7 +16,12 @@ export const memberSchema = z.object({
   status: z.enum(["AKTIV", "PASSIV", "EHRENMITGLIED", "AUSGETRETEN"]),
   function: zf.optText(80),
   fee: zf.money("Mitgliedsbeitrag"),
+  feeCategoryId: zf.optText(40),
   notes: zf.optText(5000),
+  sepaIban: ibanField(),
+  sepaBic: bicField(),
+  sepaHolder: zf.optText(70),
+  sepaMandateDate: zf.optDate(),
 });
 
 export const STATUS_LABELS = { AKTIV: "Aktiv", PASSIV: "Passiv", EHRENMITGLIED: "Ehrenmitglied", AUSGETRETEN: "Ausgetreten" } as const;

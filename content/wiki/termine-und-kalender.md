@@ -17,6 +17,8 @@ Unter **Termine** plant ihr alles, was im Verein ansteht. Bearbeiten dürfen Ver
 
 Unter **Kommende** und **Vergangene** findest du alle Termine. Ein Klick öffnet einen Termin zum Bearbeiten oder Löschen. Beim Löschen bleibt eine Kostenbuchung im Kassabuch erhalten.
 
+Wer kommt? Mit [Zu- und Absagen](/zu-und-absagen) fragt ihr das bei jedem Termin ab.
+
 ## Mitglieder einladen
 
 Bei einem Termin klickst du **Einladen**. Wähle die **Empfänger** (aktive, passive Mitglieder, Ehrenmitglieder), passe den vorbereiteten Text an und sende. Jede Person bekommt eine eigene E-Mail, Platzhalter wie `{{vorname}}`, `{{termin}}`, `{{datum}}` und `{{ort}}` werden ersetzt.
@@ -24,6 +26,10 @@ Bei einem Termin klickst du **Einladen**. Wähle die **Empfänger** (aktive, pas
 ## Termine im Handy-Kalender (Kalender-Abo)
 
 Alle Termine, die für Mitglieder sichtbar sind, gibt es als Kalender-Abo. Neue und geänderte Termine erscheinen dann von selbst im Kalender.
+
+Am Handy oder Computer genügt ein Klick auf **Im Kalender abonnieren** (unter **Termine** oder **Mein Bereich**): Der Kalender fragt, ob er das Abo hinzufügen soll. Für Google Kalender gibt es einen eigenen Knopf.
+
+Klappt das nicht, geht es auch von Hand:
 
 1. Kopiere den Link unter **Termine → Kalender abonnieren** (Vorstand) oder **Mein Bereich → In deinen Kalender übernehmen** (Mitglieder).
 2. Füge ihn als Abo hinzu:

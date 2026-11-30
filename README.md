@@ -9,14 +9,18 @@ Mandantenfähige Vereinsverwaltung: Mitglieder, Beiträge, Kassabuch, Termine, D
 | Bereich | Was es kann |
 |---|---|
 | **Mitglieder** | Anlegen, bearbeiten, Status (aktiv, passiv, Ehrenmitglied, ausgetreten), Suche und Filter, CSV-Import (Strichpunkt oder Komma, deutsche Datums- und Betragsformate) und CSV-Export, Geburtstagsliste |
-| **Beiträge** | Jahresbeitrag pro Mitglied, „bezahlt“ bucht automatisch eine Einnahme, Zurücknehmen entfernt sie wieder; Filter „Beitrag offen“ |
+| **Beiträge** | Jahresbeitrag pro Mitglied oder über **Beitragskategorien** (Erwachsene, Jugend, Familie …; Betrag ändern = alle Mitglieder der Kategorie zahlen den neuen), „bezahlt“ bucht automatisch eine Einnahme, Zurücknehmen entfernt sie wieder; Filter „Beitrag offen“; Beitragsjahr vorzeitig beginnen |
 | **Finanzen** | Kassabuch mit Einnahmen und Ausgaben, Kategorien, Jahresübertrag (Endbestand → Anfangsbestand des Folgejahres), CSV-Export, PDF-Berichte: Jahresabschluss, Buchungsjournal mit laufendem Stand, Summen nach Kategorie, Jahressalden |
-| **Termine** | Termine mit Ort und Kosten (Kosten werden als Ausgabe gebucht und synchron gehalten), Einladung per E-Mail an Mitgliedergruppen, **iCal-Abo** für Google/Outlook/Apple |
+| **SEPA-Lastschrift** | Mandate (auf Papier erfasst oder online im Mitgliederbereich), Lastschriftlauf als pain.008.001.08-Datei für die Bank mit Erst-/Folgelastschrift, Vorab-Information per E-Mail, Verbuchen nach dem Einzug, Rücklastschrift |
+| **Kontoauszug-Import** | camt.053 (XML) oder CSV aus George, ELBA & Co.; erkennt Zahlungen zu Rechnungen (Rechnungsnummer + Betrag) und Beiträgen (IBAN oder Name + Betrag), übernimmt sie per Klick, bereits importierte Zeilen werden übersprungen |
+| **Termine** | Termine mit Ort und Kosten (Kosten werden als Ausgabe gebucht und synchron gehalten), Einladung per E-Mail an Mitgliedergruppen, **Zu- und Absagen** im Mitgliederbereich, Anwesenheit erfassen und Jahresstatistik, **iCal-Abo** mit Ein-Klick-Abo (webcal) für Google/Outlook/Apple |
+| **Versammlungen** | Generalversammlung und Sitzungen: Tagesordnung, Einladung per E-Mail mit Fristprüfung laut Statuten, Protokoll (auch als PDF), Beschlüsse mit Stimmen, durchsuchbare Beschlusssammlung |
+| **Inventar** | Instrumente, Trachten, Dressen, Schlüssel; Verleih mit Rückgabedatum und Verlauf, Anzeige beim Mitglied und im Mitgliederbereich, Hinweis beim Austritt |
 | **Notizen** | Vorstandsnotizen, anheftbar |
 | **Dokumente** | Upload bis 20 MB, optional für Mitglieder freigeben |
 | **Nachrichten** | Rundschreiben an Gruppen oder nur an Mitglieder mit offenem Beitrag, Vorlagen mit Platzhaltern (`{{vorname}}`, `{{beitrag}}`, `{{iban}}` …), Versandprotokoll; jede Person erhält eine eigene E-Mail |
 | **Mitgliederbereich** | Mitglieder fordern selbst einen Zugang an (Link an die beim Verein hinterlegte Adresse) oder werden eingeladen; sehen Beitragsstatus mit Bankdaten, Termine, freigegebene Dokumente und pflegen ihre Kontaktdaten |
-| **Rechnungen** | Rechnungen an Dritte mit Empfänger-Adressbuch (oder an Mitglieder), fortlaufende Nummern `RE-2026-0001`, PDF mit SEPA-QR-Code, Versand per E-Mail, Zahlungserinnerung, Storno per Stornorechnung, „bezahlt“ bucht eine Einnahme ins Kassabuch |
+| **Rechnungen** | Rechnungen an Dritte mit Empfänger-Adressbuch (oder an Mitglieder), fortlaufende Nummern `RE-2026-0001`, PDF mit SEPA-QR-Code, Versand per E-Mail, Zahlungserinnerung (auch **automatisch** nach einstellbarer Frist, abschaltbar mit `INVOICE_REMINDERS=off`), Storno per Stornorechnung, „bezahlt“ bucht eine Einnahme ins Kassabuch |
 | **Plattform** | Vereine samt erstem Vereins-Admin anlegen (Einladungslink statt Passwort), Module je Verein ein-/ausschalten, Lizenzen (Status, Laufzeit, max. Mitglieder, max. Zugänge) erstellen und zuweisen, Aktivitätsprotokoll, Verein löschen |
 
 ### Rollen im Verein
@@ -24,8 +28,8 @@ Mandantenfähige Vereinsverwaltung: Mitglieder, Beiträge, Kassabuch, Termine, D
 | Rolle | Darf |
 |---|---|
 | Vereins-Admin | alles, inkl. Vereinsdaten, Logo, Zugänge |
-| Kassier | Finanzen und Beiträge bearbeiten, alles andere ansehen |
-| Schriftführer | Mitglieder, Termine, Notizen, Dokumente, Nachrichten bearbeiten; Finanzen ansehen |
+| Kassier | Finanzen, Beiträge, Beitragskategorien, Lastschriften und Kontoauszüge bearbeiten, alles andere ansehen |
+| Schriftführer | Mitglieder, Inventar, Termine und Anwesenheit, Notizen, Versammlungen, Dokumente, Nachrichten bearbeiten; Finanzen ansehen |
 | Vorstand | alles ansehen, nichts ändern |
 | Mitglied | nur der eigene Mitgliederbereich |
 

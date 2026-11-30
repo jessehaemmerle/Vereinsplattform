@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { guarded, writer } from "@/lib/guard";
 import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form";
 import { billingSchema, parseInvoiceForm } from "@/lib/invoice-input";
+import { creditorIdField } from "@/lib/sepa";
 import { InvoiceError, saveDraft } from "@/lib/invoices";
 import { describeRun, generateFeeInvoices, RUN_MODES } from "@/lib/billing";
 import { viennaYear } from "@/lib/format";
@@ -109,7 +110,7 @@ export async function deleteContact(formData: FormData) {
 export async function saveClubBilling(_: FormState, formData: FormData): Promise<FormState> {
   try {
     const user = await writer("club:manage", "FINANZEN");
-    const parsed = billingSchema.extend({ vatId: zf.optText(30) }).safeParse(formObject(formData));
+    const parsed = billingSchema.extend({ vatId: zf.optText(30), creditorId: creditorIdField() }).safeParse(formObject(formData));
     if (!parsed.success) return fromZod(parsed.error);
     await db.club.update({ where: { id: user.clubId }, data: parsed.data });
     revalidatePath("/rechnungen");

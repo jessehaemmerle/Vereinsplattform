@@ -17,4 +17,15 @@ export async function register() {
     setTimeout(run, 60_000).unref();
     setInterval(run, 6 * 3_600_000).unref();
   }
+
+  // Automatic payment reminders for overdue invoices (clubs that switched them on): same rhythm.
+  if (process.env.INVOICE_REMINDERS !== "off") {
+    const { sendInvoiceReminders } = await import("@/lib/invoice-reminders");
+    const run = () =>
+      sendInvoiceReminders()
+        .then((n) => n && console.info(`[reminders] ${n} Zahlungserinnerungen versendet`))
+        .catch((e) => console.error("[reminders] Zahlungserinnerungen fehlgeschlagen", e));
+    setTimeout(run, 90_000).unref();
+    setInterval(run, 6 * 3_600_000).unref();
+  }
 }

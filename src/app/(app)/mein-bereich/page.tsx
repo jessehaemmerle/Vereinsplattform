@@ -6,10 +6,15 @@ import { requireClubUser } from "@/lib/auth";
 import { formatDate, formatDateTime, formatEur } from "@/lib/format";
 import { clubUrl } from "@/lib/hosts";
 import { Badge, Dl, PageHeader, Panel } from "@/components/ui/misc";
-import { CopyField } from "@/components/copy-field";
 import { STATUS_LABELS } from "@/app/(app)/mitglieder/schema";
 import { PasswordForm } from "@/app/(app)/einstellungen/forms";
 import { ContactForm } from "./contact-form";
+import { RsvpButtons } from "./rsvp-buttons";
+import { MandateForm } from "./mandate";
+import { grantMandate, revokeMandate } from "./actions";
+import { formatIban } from "@/lib/sepa";
+import { ActionButton } from "@/components/ui/confirm-form";
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
 
 export const metadata = { title: "Mein Bereich" };
 
@@ -20,9 +25,15 @@ export default async function MemberAreaPage() {
   const club = user.club;
   const year = currentFeeYear(club);
   const paid = member.feePaidYear === year;
+  const loans = await db.loan.findMany({ where: { memberId: member.id, returnedAt: null }, include: { item: true }, orderBy: { lentAt: "asc" } });
   const [events, docs] = await Promise.all([
     club.modules.includes("EVENTS")
-      ? db.event.findMany({ where: { clubId: club.id, public: true, startsAt: { gte: new Date() } }, orderBy: { startsAt: "asc" }, take: 10 })
+      ? db.event.findMany({
+          where: { clubId: club.id, public: true, startsAt: { gte: new Date() } },
+          orderBy: { startsAt: "asc" },
+          take: 10,
+          include: { responses: { where: { memberId: member.id } } },
+        })
       : [],
     club.modules.includes("DOKUMENTE") ? db.document.findMany({ where: { clubId: club.id, visibleToMembers: true }, orderBy: { createdAt: "desc" } }) : [],
   ]);
@@ -84,12 +95,13 @@ export default async function MemberAreaPage() {
                       {e.location ? ` · ${e.location}` : ""}
                     </p>
                     {e.description && <p className="mt-1 text-sm">{e.description}</p>}
+                    {e.rsvp && <RsvpButtons eventId={e.id} title={e.title} current={e.responses[0]?.status ?? null} comment={e.responses[0]?.comment ?? ""} />}
                   </li>
                 ))}
               </ul>
             )}
             <p className="mt-5 mb-2 text-sm font-medium">In deinen Kalender übernehmen</p>
-            <CopyField value={clubUrl(club.slug, `/api/kalender/${club.calendarToken}`)} />
+            <CalendarSubscribe url={clubUrl(club.slug, `/api/kalender/${club.calendarToken}.ics`)} />
           </Panel>
         )}
         {club.modules.includes("DOKUMENTE") && (
@@ -110,6 +122,54 @@ export default async function MemberAreaPage() {
                   </li>
                 ))}
               </ul>
+            )}
+          </Panel>
+        )}
+        {loans.length > 0 && (
+          <Panel title="Bei dir ausgeliehen">
+            <ul className="space-y-2 text-sm">
+              {loans.map((l) => (
+                <li key={l.id}>
+                  <span className="font-medium">{l.item.name}</span>
+                  {l.item.identifier && <span className="text-muted"> (Nr. {l.item.identifier})</span>}
+                  <span className="text-muted block">
+                    seit {formatDate(l.lentAt)}
+                    {l.dueAt ? `, bitte bis ${formatDate(l.dueAt)} zurückgeben` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+        {club.creditorId && club.iban && club.modules.includes("FINANZEN") && Number(member.fee) > 0 && (
+          <Panel title="Beitrag per Lastschrift">
+            {member.sepaMandateRef ? (
+              <div className="space-y-3 text-sm" data-testid="mandate-active">
+                <p>
+                  Der Beitrag wird von deinem Konto <span className="font-mono">{formatIban(member.sepaIban ?? "")}</span> eingezogen.
+                </p>
+                <p className="text-muted">
+                  Mandatsreferenz {member.sepaMandateRef} vom {formatDate(member.sepaMandateDate)}, Gläubiger-ID {club.creditorId}
+                </p>
+                <ActionButton
+                  action={revokeMandate}
+                  variant="ghost"
+                  confirm="Lastschrift-Mandat widerrufen? Du zahlst den Beitrag dann wieder per Überweisung."
+                >
+                  Mandat widerrufen
+                </ActionButton>
+              </div>
+            ) : (
+              <>
+                <p className="text-muted mb-4 text-sm">
+                  Bequemer als jedes Jahr zu überweisen: Der Verein zieht deinen Beitrag ein. Du wirst vorher per E-Mail informiert.
+                </p>
+                <MandateForm
+                  action={grantMandate}
+                  club={{ name: club.name, creditorId: club.creditorId }}
+                  defaultHolder={`${member.firstName} ${member.lastName}`}
+                />
+              </>
             )}
           </Panel>
         )}

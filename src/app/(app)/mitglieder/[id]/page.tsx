@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Mail, Pencil, Send } from "lucide-react";
 import { db } from "@/lib/db";
@@ -17,7 +18,12 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const member = await db.member.findFirst({
     where: { id, clubId: user.clubId },
-    include: { user: { include: { _count: { select: { passkeys: true } } } }, transactions: { orderBy: { date: "desc" }, take: 50 } },
+    include: {
+      feeCategory: true,
+      loans: { where: { returnedAt: null }, include: { item: true } },
+      user: { include: { _count: { select: { passkeys: true } } } },
+      transactions: { orderBy: { date: "desc" }, take: 50 },
+    },
   });
   if (!member) notFound();
   const year = currentFeeYear(user.club);
@@ -98,6 +104,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
             ) : (
               <>
                 <p className="text-2xl font-semibold">{formatEur(member.fee)}</p>
+                {member.feeCategory && <p className="text-muted text-sm">Kategorie {member.feeCategory.name}</p>}
                 <p className="mt-1 mb-4">
                   <Badge tone={paid ? "ok" : "warn"}>{paid ? "bezahlt" : "offen"}</Badge>
                 </p>
@@ -115,6 +122,21 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
               </>
             )}
           </Panel>
+          {member.loans.length > 0 && (
+            <Panel title="Ausgeliehen">
+              <ul className="divide-line divide-y text-sm" data-testid="member-loans">
+                {member.loans.map((l) => (
+                  <li key={l.id} className="flex items-center justify-between gap-3 py-2">
+                    <Link href={`/inventar/${l.itemId}`} className="hover:underline">
+                      {l.item.name}
+                      {l.item.identifier && <span className="text-muted"> (Nr. {l.item.identifier})</span>}
+                    </Link>
+                    <span className="text-muted">seit {formatDate(l.lentAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
           <Panel title="Mitgliederbereich">
             {member.user?.passwordHash ? (
               <p className="text-sm">Zugang aktiv{member.user.lastLoginAt ? `, zuletzt angemeldet am ${formatDateTime(member.user.lastLoginAt)}` : ""}.</p>

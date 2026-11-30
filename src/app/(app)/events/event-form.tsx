@@ -4,7 +4,16 @@ import { ActionForm, Checkbox, FormGrid, Input, SubmitButton, Textarea } from "@
 import { LinkButton } from "@/components/ui/button";
 import type { FormState } from "@/lib/form";
 
-type EventData = { title: string; description: string | null; location: string | null; startsAt: string; endsAt: string; cost: string; public: boolean };
+type EventData = {
+  title: string;
+  description: string | null;
+  location: string | null;
+  startsAt: string;
+  endsAt: string;
+  cost: string;
+  public: boolean;
+  rsvp: boolean;
+};
 
 export function EventForm({ action, event }: { action: (s: FormState, f: FormData) => Promise<FormState>; event?: EventData }) {
   return (
@@ -28,6 +37,12 @@ export function EventForm({ action, event }: { action: (s: FormState, f: FormDat
         name="public"
         defaultChecked={event?.public ?? true}
         hint="Erscheint im Mitgliederbereich und im Kalender-Abo."
+      />
+      <Checkbox
+        label="Zu- und Absagen erfragen"
+        name="rsvp"
+        defaultChecked={event?.rsvp ?? false}
+        hint="Mitglieder sagen im Mitgliederbereich zu oder ab. Du siehst, wer kommt, und erfasst danach die Anwesenheit."
       />
       <div className="flex gap-3">
         <SubmitButton>{event ? "Termin speichern" : "Termin anlegen"}</SubmitButton>
