@@ -29,7 +29,7 @@ import { Shell, type NavItem } from "@/components/shell/nav";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { BrandLogo } from "@/components/brand-logo";
 import { platformName } from "@/lib/platform";
-import { rootUrl } from "@/lib/hosts";
+import { rootUrl, wikiUrl } from "@/lib/hosts";
 
 const footerBtn = "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-rail-ink/70 hover:bg-white/5 hover:text-rail-ink";
 const timeFmt = new Intl.DateTimeFormat("de-AT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" });
@@ -112,7 +112,7 @@ export function ClubShell({ user, children }: { user: CurrentUser; children: Rea
   ) : null;
 
   return (
-    <Shell brand={brand} items={items} footer={footer} banner={banner}>
+    <Shell brand={brand} items={items} footer={footer} banner={banner} helpBase={wikiUrl("").replace(/\/$/, "")}>
       {children}
     </Shell>
   );

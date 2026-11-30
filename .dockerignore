@@ -11,4 +11,5 @@ e2e
 .claude
 docs
 *.md
+!content/**/*.md
 coverage

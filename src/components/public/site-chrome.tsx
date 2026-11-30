@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { platformName } from "@/lib/platform";
 import { getPlatformSettings } from "@/lib/legal";
-import { rootUrl } from "@/lib/hosts";
+import { rootUrl, wikiUrl } from "@/lib/hosts";
 
 /** Small round mark: concentric rings, the motif of the login pages. */
 export function Mark({ className = "size-7" }: { className?: string }) {
@@ -23,7 +23,7 @@ export function SiteHeader() {
           <span className="text-ink text-[17px]">{platformName()}</span>
         </Link>
         <nav aria-label="Seitennavigation" className="text-muted hidden items-center gap-7 text-[15px] md:flex">
-          <a href={rootUrl("/#funktionen")} className="hover:text-ink">
+          <a href={rootUrl("/#vereinsjahr")} className="hover:text-ink">
             Funktionen
           </a>
           <a href={rootUrl("/#preise")} className="hover:text-ink">
@@ -34,6 +34,9 @@ export function SiteHeader() {
           </a>
           <a href={rootUrl("/#fragen")} className="hover:text-ink">
             Fragen
+          </a>
+          <a href={wikiUrl("/")} className="hover:text-ink">
+            Hilfe
           </a>
         </nav>
         <div className="flex items-center gap-2">
@@ -66,7 +69,10 @@ export async function SiteFooter() {
         <p className="flex items-center gap-2">
           <Mark className="text-loden size-5" />© {new Date().getFullYear()} {s.operatorName || platformName()}
         </p>
-        <nav aria-label="Rechtliches" className="flex flex-wrap gap-x-6 gap-y-2">
+        <nav aria-label="Rechtliches und Hilfe" className="flex flex-wrap gap-x-6 gap-y-2">
+          <a href={wikiUrl("/")} className="hover:text-ink">
+            Hilfe und Anleitungen
+          </a>
           {links.map(([href, label]) => (
             <Link key={href} href={rootUrl(href)} className="hover:text-ink">
               {label}

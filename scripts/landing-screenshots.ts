@@ -25,7 +25,7 @@ async function main() {
     ["sportunion-tal", "obmann@demo.at", "/dashboard", "dashboard-sportunion"],
   ];
   for (const [slug, email, path, name] of shots) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "light", deviceScaleFactor: 1.5 });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "light", deviceScaleFactor: 1.5, locale: "de-AT", timezoneId: "Europe/Vienna" });
     const page = await context.newPage();
     const origin = `http://${slug}.${BASE}`;
     await login(page, origin, email);

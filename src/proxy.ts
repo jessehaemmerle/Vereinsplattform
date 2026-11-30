@@ -13,6 +13,8 @@ const ALWAYS = /^\/(api\/health|api\/tls-check)(\/|$)/;
 const SHARED = /^\/(login|passwort|passwort-vergessen|sicherheit|api\/branding|api\/rechnungen)(\/|$)/;
 /** Public pages on the bare domain: landing page, legal pages and their static images. */
 const ROOT_PAGES = /^\/(|impressum|datenschutz|nutzungsbedingungen|auftragsverarbeitung|nicht-gefunden)$|^\/landing\//;
+const WIKI_INTERNAL = /^\/wiki(\/|$)/;
+const WIKI_ASSETS = /^\/hilfe-bilder\//;
 const GRACE_MS = 90 * 86_400_000;
 
 type Lookup = TenantLookup;
@@ -71,6 +73,14 @@ function pass(req: NextRequest) {
   return res;
 }
 
+function rewrite(req: NextRequest, path: string) {
+  const { headers, policy } = withNonce(req);
+  const url = new URL(path + req.nextUrl.search, req.url);
+  const res = NextResponse.rewrite(url, { request: { headers } });
+  res.headers.set("Content-Security-Policy", policy);
+  return res;
+}
+
 function notFound(req: NextRequest) {
   const { headers, policy } = withNonce(req);
   const res = NextResponse.rewrite(new URL("/nicht-gefunden", req.url), { status: 404, request: { headers } });
@@ -91,13 +101,19 @@ export async function proxy(req: NextRequest) {
       const club = await lookup(host.slug);
       if (club.redirectTo) return NextResponse.redirect(clubUrl(club.redirectTo, pathname + search), 308);
       if (!club.exists) return notFound(req);
-      if (pathname.startsWith("/admin")) return notFound(req);
+      if (pathname.startsWith("/admin") || WIKI_INTERNAL.test(pathname)) return notFound(req);
       return pass(req);
     }
     case "admin": {
       if (pathname === "/") return NextResponse.redirect(here("/admin"));
       if (pathname.startsWith("/admin") || SHARED.test(pathname) || pathname === "/nicht-gefunden") return pass(req);
       return NextResponse.redirect(here("/admin"));
+    }
+    case "wiki": {
+      // the guide lives under /wiki internally; on its own host it is served from the root
+      if (WIKI_ASSETS.test(pathname)) return pass(req);
+      if (WIKI_INTERNAL.test(pathname)) return NextResponse.redirect(here(pathname.replace(/^\/wiki/, "") || "/"));
+      return rewrite(req, `/wiki${pathname === "/" ? "" : pathname}`);
     }
     case "root":
       return ROOT_PAGES.test(pathname) ? pass(req) : NextResponse.redirect(here("/"));
