@@ -11,6 +11,9 @@ import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
 import { fillPlaceholders, sendBulk } from "@/lib/mail";
 import { mailBrand } from "@/lib/branding";
+import { inGroups } from "@/lib/groups";
+import { after } from "next/server";
+import { pushToMembers, safePush } from "@/lib/push";
 
 const dt = (label: string, required: boolean) =>
   z.preprocess(
@@ -28,6 +31,7 @@ const eventSchema = z
     cost: zf.optMoney("Kosten"),
     public: zf.checkbox(),
     rsvp: zf.checkbox(),
+    groupId: zf.optText(40),
   })
   .refine((d) => !d.endsAt || d.endsAt >= (d.startsAt as Date), { message: "Ende liegt vor dem Beginn", path: ["endsAt"] });
 
@@ -43,9 +47,15 @@ export async function saveEvent(id: string | null, _: FormState, formData: FormD
       cost: parsed.data.cost && parsed.data.cost > 0 ? parsed.data.cost : null,
     };
     if (id && !(await db.event.findFirst({ where: { id, clubId: user.clubId } }))) return { error: "Termin nicht gefunden." };
+    if (data.groupId && !(user.club.features.includes("GRUPPEN") && (await db.group.findFirst({ where: { id: data.groupId, clubId: user.clubId } }))))
+      return { error: "Gruppe nicht gefunden.", fieldErrors: { groupId: "Nicht gefunden" } };
+    // the form only offers groups while the feature is on; without the field the event keeps its group
+    if (!formData.has("groupId")) delete (data as { groupId?: unknown }).groupId;
 
+    let createdId: string | null = null;
     await db.$transaction(async (tx) => {
       const event = id ? await tx.event.update({ where: { id }, data }) : await tx.event.create({ data: { ...data, clubId: user.clubId } });
+      if (!id) createdId = event.id;
       // keep the linked expense booking in sync with the event cost
       const booking = {
         type: "AUSGABE" as const,
@@ -61,6 +71,31 @@ export async function saveEvent(id: string | null, _: FormState, formData: FormD
       }
     });
     await logActivity({ clubId: user.clubId, userId: user.id, action: id ? "event_updated" : "event_created", detail: data.title });
+    if (createdId && data.public && data.startsAt > new Date()) {
+      const groupId = (data as { groupId?: string | null }).groupId;
+      after(() =>
+        safePush(async () => {
+          const members = await db.member.findMany({
+            where: {
+              clubId: user.clubId,
+              status: { not: "AUSGETRETEN" },
+              userId: { not: user.id },
+              ...(groupId && user.club.features.includes("GRUPPEN") ? { groups: { some: { groupId } } } : {}),
+            },
+            select: { id: true },
+          });
+          await pushToMembers(
+            members.map((m) => m.id),
+            {
+              title: `Neuer Termin: ${data.title}`,
+              body: `${formatDateTime(data.startsAt)}${data.location ? `, ${data.location}` : ""}${data.rsvp ? " – bitte zu- oder absagen" : ""}`,
+              url: "/mein-bereich",
+              tag: `event-${createdId}`,
+            },
+          );
+        }),
+      );
+    }
   } catch (e) {
     return handleError(e);
   }
@@ -97,7 +132,9 @@ export async function inviteToEvent(eventId: string, _: FormState, formData: For
     if (!parsed.success) return fromZod(parsed.error);
     const event = await db.event.findFirst({ where: { id: eventId, clubId: user.clubId } });
     if (!event) return { error: "Termin nicht gefunden." };
-    const members = await db.member.findMany({ where: { clubId: user.clubId, status: { in: parsed.data.statuses } } });
+    const members = await db.member.findMany({
+      where: { clubId: user.clubId, status: { in: parsed.data.statuses }, ...(await inGroups(user.club, formData.getAll("groups").map(String))) },
+    });
     if (!members.length) return { error: "In den gewählten Gruppen gibt es keine Mitglieder." };
     const extra = { termin: event.title, datum: formatDateTime(event.startsAt), ort: event.location ?? "" };
     const brand = mailBrand(user.club);

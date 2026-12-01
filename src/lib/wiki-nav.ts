@@ -6,14 +6,28 @@ export type WikiSection = { title: string; slugs: string[] };
 
 export const WIKI_SECTIONS: WikiSection[] = [
   { title: "Erste Schritte", slugs: ["erste-schritte", "anmelden", "zwei-faktor-anmeldung", "rollen-und-rechte", "uebersicht"] },
-  { title: "Mitglieder", slugs: ["mitglieder-verwalten", "mitglieder-importieren", "beitraege", "beitragskategorien", "mitgliederbereich", "inventar"] },
-  { title: "Finanzen", slugs: ["kassabuch", "kontoauszug-import", "lastschrift", "berichte-und-jahresabschluss"] },
+  {
+    title: "Mitglieder",
+    slugs: [
+      "mitglieder-verwalten",
+      "mitglieder-importieren",
+      "beitraege",
+      "beitragskategorien",
+      "online-beitritt",
+      "gruppen",
+      "jubilaeen-und-ehrungen",
+      "mitgliederbereich",
+      "app-und-benachrichtigungen",
+      "inventar",
+    ],
+  },
+  { title: "Finanzen", slugs: ["kassabuch", "budget", "kontoauszug-import", "lastschrift", "berichte-und-jahresabschluss", "rechnungspruefung"] },
   { title: "Rechnungen", slugs: ["rechnungen-schreiben", "beitragsrechnungen", "rechnungseinstellungen", "zahlungserinnerungen", "rechnungen-der-plattform"] },
   {
     title: "Termine und Kommunikation",
-    slugs: ["termine-und-kalender", "zu-und-absagen", "versammlungen", "rundschreiben-und-vorlagen", "dokumente", "notizen"],
+    slugs: ["termine-und-kalender", "zu-und-absagen", "dienstplaene", "versammlungen", "rundschreiben-und-vorlagen", "dokumente", "notizen"],
   },
-  { title: "Einstellungen", slugs: ["vereinsdaten-und-zugaenge", "erscheinungsbild", "lizenz"] },
+  { title: "Einstellungen", slugs: ["vereinsdaten-und-zugaenge", "zusatzfunktionen", "erscheinungsbild", "lizenz"] },
   { title: "Hilfe", slugs: ["haeufige-fragen"] },
 ];
 
@@ -24,6 +38,12 @@ const HELP_FOR_PATH: [string, string][] = [
   ["/dashboard", "uebersicht"],
   ["/mitglieder/import", "mitglieder-importieren"],
   ["/mitglieder/beitragskategorien", "beitragskategorien"],
+  ["/mitglieder/antraege", "online-beitritt"],
+  ["/mitglieder/gruppen", "gruppen"],
+  ["/mitglieder/jubilaeen", "jubilaeen-und-ehrungen"],
+  ["/finanzen/budget", "budget"],
+  ["/pruefung", "rechnungspruefung"],
+  ["/beitreten", "online-beitritt"],
   ["/inventar", "inventar"],
   ["/finanzen/lastschrift", "lastschrift"],
   ["/finanzen/kontoauszug", "kontoauszug-import"],

@@ -6,7 +6,9 @@ import { isLicenseActive } from "@/lib/license";
 import { formatDate } from "@/lib/format";
 import { baseDomain, clubUrl } from "@/lib/hosts";
 import { LinkButton } from "@/components/ui/button";
-import { Badge, EmptyState, PageHeader, Table, Td } from "@/components/ui/misc";
+import { Badge, EmptyState, Notice, PageHeader, Table, Td } from "@/components/ui/misc";
+import { backupHealth, readBackupStatus } from "@/lib/backup-status";
+import { formatBytes, formatDateTime } from "@/lib/format";
 
 export const metadata = { title: "Vereine" };
 
@@ -25,6 +27,7 @@ export default async function AdminPage() {
     db.activity.groupBy({ by: ["clubId"], where: { createdAt: { gte: daysAgo(30) } }, _count: true }),
   ]);
   const act = new Map(activity.map((a) => [a.clubId, a._count]));
+  const backup = backupHealth(await readBackupStatus(), !!process.env.BACKUP_STATUS_FILE);
   return (
     <>
       <PageHeader
@@ -36,6 +39,18 @@ export default async function AdminPage() {
           </LinkButton>
         }
       />
+      <div className="mb-6" data-testid="backup-status">
+        <Notice tone={backup.state === "ok" ? (backup.status?.offsite === "ok" ? "info" : "warn") : "danger"}>
+          <strong>Datensicherung:</strong> {backup.message}
+          {backup.status?.lastSuccessAt && (
+            <span className="text-muted block">
+              Letzte erfolgreiche Sicherung {formatDateTime(new Date(backup.status.lastSuccessAt))}
+              {backup.status.ok &&
+                ` · Datenbank ${formatBytes(backup.status.dbBytes)}, Dateien ${formatBytes(backup.status.uploadsBytes)}, Wiederherstellung geprüft`}
+            </span>
+          )}
+        </Notice>
+      </div>
       {clubs.length === 0 ? (
         <EmptyState title="Noch kein Verein" action={<LinkButton href="/admin/vereine/neu">Ersten Verein anlegen</LinkButton>}>
           Lege zuerst unter Pakete eure Angebote an, dann einen Verein samt Vereins-Admin.

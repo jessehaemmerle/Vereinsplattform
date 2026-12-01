@@ -17,7 +17,8 @@ import { mailBrand } from "@/lib/branding";
 import { trySendMail } from "@/lib/mail";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
-import { ROLE_LABELS } from "@/lib/permissions";
+import { ROLE_LABELS, STAFF_ROLES } from "@/lib/permissions";
+import { FEATURE_LABELS } from "@/lib/features";
 import { resetMfa } from "@/lib/mfa-reset";
 
 const clubSchema = z.object({
@@ -107,8 +108,6 @@ export async function updateBranding(_: FormState, formData: FormData): Promise<
     return handleError(e);
   }
 }
-
-const STAFF_ROLES = ["ADMIN", "KASSIER", "SCHRIFTFUEHRER", "VORSTAND"] as const;
 
 export async function inviteUser(_: FormState, formData: FormData): Promise<FormState> {
   try {
@@ -254,4 +253,30 @@ export async function resetUserMfa(formData: FormData) {
     await flash(`Zwei-Faktor-Anmeldung von ${target.name} zurückgesetzt. Die Person wurde per E-Mail informiert.`);
   });
   revalidatePath("/einstellungen");
+}
+
+/** Optional features of the club (online application, groups, shifts, honours). */
+export async function updateFeatures(_: FormState, formData: FormData): Promise<FormState> {
+  try {
+    const user = await writer("club:manage");
+    const parsed = z
+      .object({
+        features: z.array(z.enum(["BEITRITT", "GRUPPEN", "DIENSTPLAENE", "EHRUNGEN"])),
+        joinIntro: zf.optText(2000),
+      })
+      .safeParse({ joinIntro: formData.get("joinIntro") ?? "", features: formData.getAll("features") });
+    if (!parsed.success) return fromZod(parsed.error);
+    const features = [...new Set(parsed.data.features)];
+    await db.club.update({ where: { id: user.clubId }, data: { features, joinIntro: parsed.data.joinIntro } });
+    await logActivity({
+      clubId: user.clubId,
+      userId: user.id,
+      action: "settings_updated",
+      detail: `Zusatzfunktionen: ${features.map((f) => FEATURE_LABELS[f]).join(", ") || "keine"}`,
+    });
+    revalidatePath("/", "layout");
+    return { ok: "Zusatzfunktionen gespeichert." };
+  } catch (e) {
+    return handleError(e);
+  }
 }

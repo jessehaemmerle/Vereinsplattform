@@ -1,13 +1,15 @@
 import Link from "next/link";
-import { Cake } from "lucide-react";
+import { Cake, Medal } from "lucide-react";
 import { db } from "@/lib/db";
 import { currentFeeYear } from "@/lib/fee-year";
 import { requirePermission } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { activeLicense } from "@/lib/license";
 import { balance } from "@/lib/finance";
-import { formatDate, formatDateTime, formatEur, ageOn } from "@/lib/format";
+import { formatDate, formatDateTime, formatEur, ageOn, daysFromNow, viennaDay, viennaYear } from "@/lib/format";
 import { Notice, PageHeader, Panel } from "@/components/ui/misc";
+import { hasFeature } from "@/lib/features";
+import { jubileeLabel, upcomingJubilees } from "@/lib/jubilees";
 
 export const metadata = { title: "Übersicht" };
 
@@ -60,6 +62,22 @@ const ACTIONS: Record<string, string> = {
   member_access_requested: "hat einen Mitgliederzugang angefordert",
   settings_updated: "hat Vereinsdaten geändert",
   user_invited: "hat einen Zugang angelegt",
+  application_received: "hat online die Mitgliedschaft beantragt",
+  application_accepted: "hat einen Beitrittsantrag angenommen",
+  application_rejected: "hat einen Beitrittsantrag abgelehnt",
+  group_saved: "hat eine Gruppe gespeichert",
+  group_members_saved: "hat die Mitglieder einer Gruppe geändert",
+  group_deleted: "hat eine Gruppe gelöscht",
+  shift_created: "hat einen Dienst angelegt",
+  shift_deleted: "hat einen Dienst gelöscht",
+  shift_joined: "hat sich für einen Dienst eingetragen",
+  shift_left: "hat sich aus einem Dienst ausgetragen",
+  honor_added: "hat eine Ehrung eingetragen",
+  audit_query: "hat eine Rückfrage zur Rechnungsprüfung gestellt",
+  audit_answer: "hat eine Rückfrage der Rechnungsprüfer beantwortet",
+  audit_completed: "hat die Rechnungsprüfung abgeschlossen",
+  audit_reopened: "hat die Rechnungsprüfung wieder geöffnet",
+  budget_saved: "hat das Budget geändert",
 };
 
 function upcomingBirthdays(members: { id: string; firstName: string; lastName: string; birthday: Date | null }[], days = 30) {
@@ -120,6 +138,49 @@ export default async function DashboardPage() {
   ); // abs avoids "-€ 0,00"
   const bdays = upcomingBirthdays(birthdays);
 
+  // things waiting for someone on the board
+  const club = user.club;
+  const todo: { href: string; text: string }[] = [];
+  const [applications, queries, openAudit, thinShifts, jubileeMembers] = await Promise.all([
+    hasFeature(club, "BEITRITT") ? db.membershipApplication.count({ where: { clubId } }) : 0,
+    showFinance && can(user.role, "finance:write")
+      ? db.auditCheck.findMany({ where: { audit: { clubId, completedAt: null }, state: "QUERY", answer: null }, select: { audit: { select: { year: true } } } })
+      : [],
+    mods.has("FINANZEN") && can(user.role, "audit:write") ? db.audit.findUnique({ where: { clubId_year: { clubId, year: viennaYear() - 1 } } }) : null,
+    hasFeature(club, "DIENSTPLAENE") && mods.has("EVENTS") && can(user.role, "events:write")
+      ? db.shift.findMany({
+          where: { clubId, startsAt: { gt: new Date(), lt: daysFromNow(14) } },
+          select: { slots: true, eventId: true, event: { select: { title: true } }, _count: { select: { signups: true } } },
+        })
+      : [],
+    hasFeature(club, "EHRUNGEN")
+      ? db.member.findMany({
+          where: { clubId, status: { not: "AUSGETRETEN" } },
+          select: { id: true, firstName: true, lastName: true, birthday: true, joinedAt: true },
+        })
+      : [],
+  ]);
+  if (applications)
+    todo.push({
+      href: "/mitglieder/antraege",
+      text: `${applications} ${applications === 1 ? "Beitrittsantrag wartet" : "Beitrittsanträge warten"} auf eure Entscheidung`,
+    });
+  if (queries.length)
+    todo.push({
+      href: `/pruefung/${queries[0].audit.year}?filter=rueckfragen`,
+      text: `${queries.length} ${queries.length === 1 ? "Rückfrage" : "Rückfragen"} der Rechnungsprüfer offen`,
+    });
+  if (can(user.role, "audit:write") && mods.has("FINANZEN") && !openAudit?.completedAt)
+    todo.push({ href: `/pruefung/${viennaYear() - 1}`, text: `Rechnungsprüfung ${viennaYear() - 1} ${openAudit ? "fortsetzen" : "beginnen"}` });
+  const understaffed = new Map<string, { title: string; free: number }>();
+  for (const s of thinShifts) {
+    const free = s.slots - s._count.signups;
+    if (free > 0) understaffed.set(s.eventId, { title: s.event.title, free: (understaffed.get(s.eventId)?.free ?? 0) + free });
+  }
+  for (const [eventId, e] of understaffed)
+    todo.push({ href: `/events/${eventId}/dienste`, text: `${e.title}: noch ${e.free} ${e.free === 1 ? "Helferplatz" : "Helferplätze"} frei` });
+  const jubilees = upcomingJubilees(jubileeMembers, viennaDay(), 60);
+
   return (
     <>
       <PageHeader title={`Servus, ${user.name.split(" ")[0]}`} description={`${user.club.name} am ${formatDate(new Date())}`} />
@@ -132,6 +193,22 @@ export default async function DashboardPage() {
         <div className="mb-6">
           <Notice tone="warn">Die Lizenz läuft am {formatDate(license.validUntil)} ab.</Notice>
         </div>
+      )}
+
+      {todo.length > 0 && (
+        <section aria-label="Zu erledigen" className="mb-6">
+          <Notice tone="warn">
+            <ul className="space-y-1" data-testid="dashboard-todo">
+              {todo.map((t) => (
+                <li key={t.href + t.text}>
+                  <Link href={t.href} className="font-medium hover:underline">
+                    {t.text}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Notice>
+        </section>
       )}
 
       {showFinance && (
@@ -201,6 +278,36 @@ export default async function DashboardPage() {
           )}
         </Panel>
       </div>
+
+      {hasFeature(club, "EHRUNGEN") && (
+        <Panel
+          title="Jubiläen, nächste 60 Tage"
+          className="mt-6"
+          actions={
+            <Link href="/mitglieder/jubilaeen" className="text-loden text-sm hover:underline">
+              Ganzes Jahr
+            </Link>
+          }
+        >
+          {jubilees.length === 0 ? (
+            <p className="text-muted text-sm">Keine runden Geburtstage oder Mitgliedsjubiläen.</p>
+          ) : (
+            <ul className="grid gap-2 text-sm sm:grid-cols-2">
+              {jubilees.slice(0, 12).map((j) => (
+                <li key={`${j.member.id}-${j.kind}-${j.years}`} className="flex items-center gap-2">
+                  {j.kind === "birthday" ? <Cake className="text-brass size-4 shrink-0" /> : <Medal className="text-loden size-4 shrink-0" />}
+                  <Link href={`/mitglieder/${j.member.id}`} className="hover:underline">
+                    {j.member.firstName} {j.member.lastName}
+                  </Link>
+                  <span className="text-muted">
+                    {jubileeLabel(j)}, {formatDate(j.date).slice(0, 6)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
 
       <Panel title="Zuletzt passiert" className="mt-6">
         {activity.length === 0 ? (

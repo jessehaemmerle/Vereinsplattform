@@ -11,11 +11,14 @@ import { Checkbox } from "@/components/ui/form";
 import { MessageForm } from "@/components/message-form";
 import { RecipientGroups } from "@/components/recipient-groups";
 import { sendCircular } from "./actions";
+import { groupOptions } from "@/lib/groups";
 
 export const metadata = { title: "Nachrichten" };
 
-export default async function MessagesPage() {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ gruppe?: string }> }) {
   const user = await staff("mail:send", "KOMMUNIKATION");
+  const { gruppe } = await searchParams;
+  const groups = await groupOptions(user.club);
   const [templates, log, counts] = await Promise.all([
     db.emailTemplate.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
     db.emailLog.findMany({ where: { clubId: user.clubId }, orderBy: { sentAt: "desc" }, take: 15 }),
@@ -32,7 +35,7 @@ export default async function MessagesPage() {
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <Panel title="Rundschreiben">
           <MessageForm action={sendCircular} templates={templates} cancelHref="/dashboard">
-            <RecipientGroups counts={Object.fromEntries(counts.map((c) => [c.status, c._count]))} />
+            <RecipientGroups counts={Object.fromEntries(counts.map((c) => [c.status, c._count]))} groups={groups} selectedGroup={gruppe} />
             <Checkbox
               name="onlyUnpaid"
               label={`Nur mit offenem Beitrag ${currentFeeYear(user.club)}`}

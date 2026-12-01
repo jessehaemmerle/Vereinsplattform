@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Prisma } from "@prisma/client";
+import { Prisma, type ClubFeature } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { writer, guarded } from "@/lib/guard";
@@ -20,6 +20,17 @@ import { bookFeePayment, markPaid, unmarkPaid } from "@/lib/invoices";
 import { canStartNextFeeYear, currentFeeYear, startedEarly } from "@/lib/fee-year";
 import { mandateReference } from "@/lib/sepa";
 import { memberSchema } from "./schema";
+
+/** Group membership from the member form (only when the form showed the groups). */
+async function syncGroups(club: { id: string; features: ClubFeature[] }, memberId: string, formData: FormData) {
+  if (formData.get("groupsShown") !== "1" || !club.features.includes("GRUPPEN")) return;
+  const wanted = await db.group.findMany({ where: { clubId: club.id, id: { in: formData.getAll("groups").map(String) } }, select: { id: true } });
+  const keep = wanted.map((g) => g.id);
+  await db.$transaction([
+    db.groupMember.deleteMany({ where: { memberId, groupId: { notIn: keep } } }),
+    db.groupMember.createMany({ data: keep.map((groupId) => ({ groupId, memberId })), skipDuplicates: true }),
+  ]);
+}
 
 type SepaInput = { sepaIban: string | null; sepaBic: string | null; sepaHolder: string | null; sepaMandateDate: Date | null };
 
@@ -77,6 +88,7 @@ export async function saveMember(memberId: string | null, _: FormState, formData
           await tx.token.deleteMany({ where: { userId: existing.userId, usedAt: null } });
         }
       });
+      await syncGroups(user.club, memberId, formData);
       await logActivity({ clubId: user.clubId, userId: user.id, action: "member_updated", detail: `${data.firstName} ${data.lastName}` });
       if (data.status === "AUSGETRETEN") {
         const loans = await db.loan.findMany({ where: { memberId, returnedAt: null }, include: { item: true } });
@@ -88,6 +100,7 @@ export async function saveMember(memberId: string | null, _: FormState, formData
       const sepa = sepaChanges(created, { sepaIban, sepaBic, sepaHolder, sepaMandateDate });
       if (Object.keys(sepa).length) await db.member.update({ where: { id: created.id }, data: sepa });
       id = created.id;
+      await syncGroups(user.club, created.id, formData);
       await logActivity({ clubId: user.clubId, userId: user.id, action: "member_created", detail: `${data.firstName} ${data.lastName}` });
     }
   } catch (e) {

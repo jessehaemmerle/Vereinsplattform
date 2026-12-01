@@ -1,8 +1,9 @@
 "use client";
 
 import { ActionForm, Checkbox, FormGrid, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
-import { changePassword, inviteUser, updateClub, updateMfaPolicy, updateProfile } from "./actions";
-import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/permissions";
+import { changePassword, inviteUser, updateClub, updateFeatures, updateMfaPolicy, updateProfile } from "./actions";
+import { FEATURES } from "@/lib/features";
+import { ROLE_DESCRIPTIONS, ROLE_LABELS, STAFF_ROLES } from "@/lib/permissions";
 
 export function ClubForm({
   club,
@@ -33,7 +34,7 @@ export function ClubForm({
 }
 
 export function InviteForm() {
-  const roles = (["ADMIN", "KASSIER", "SCHRIFTFUEHRER", "VORSTAND"] as const).map((r) => ({ value: r, label: `${ROLE_LABELS[r]} – ${ROLE_DESCRIPTIONS[r]}` }));
+  const roles = STAFF_ROLES.map((r) => ({ value: r, label: `${ROLE_LABELS[r]} – ${ROLE_DESCRIPTIONS[r]}` }));
   return (
     <ActionForm action={inviteUser} resetOnOk>
       <FormGrid>
@@ -84,6 +85,27 @@ export function MfaPolicyForm({ policy }: { policy: string }) {
         hint="Wer noch keinen zweiten Faktor hat, wird bei der nächsten Seite zur Einrichtung aufgefordert."
       />
       <SubmitButton>Speichern</SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function FeaturesForm({ enabled, joinIntro, joinUrl }: { enabled: string[]; joinIntro: string; joinUrl: string }) {
+  return (
+    <ActionForm action={updateFeatures}>
+      <div className="space-y-3">
+        {FEATURES.map((f) => (
+          <Checkbox key={f.key} name="features" value={f.key} label={f.label} hint={f.description} defaultChecked={enabled.includes(f.key)} />
+        ))}
+      </div>
+      <Textarea
+        label="Einleitung zum Beitrittsformular (optional)"
+        name="joinIntro"
+        defaultValue={joinIntro}
+        rows={3}
+        placeholder="z. B. Schön, dass du bei uns mitmachen willst! Wir melden uns innerhalb einer Woche."
+        hint={`Steht über dem Formular unter ${joinUrl}`}
+      />
+      <SubmitButton>Zusatzfunktionen speichern</SubmitButton>
     </ActionForm>
   );
 }

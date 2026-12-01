@@ -3,7 +3,7 @@ import { FileText } from "lucide-react";
 import { db } from "@/lib/db";
 import { currentFeeYear } from "@/lib/fee-year";
 import { requireClubUser } from "@/lib/auth";
-import { formatDate, formatDateTime, formatEur } from "@/lib/format";
+import { daysFromNow, formatDate, formatDateTime, formatEur } from "@/lib/format";
 import { clubUrl } from "@/lib/hosts";
 import { Badge, Dl, PageHeader, Panel } from "@/components/ui/misc";
 import { STATUS_LABELS } from "@/app/(app)/mitglieder/schema";
@@ -15,6 +15,11 @@ import { grantMandate, revokeMandate } from "./actions";
 import { formatIban } from "@/lib/sepa";
 import { ActionButton } from "@/components/ui/confirm-form";
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
+import { visibleEventsFor } from "@/lib/groups";
+import { shiftTime } from "@/lib/shifts";
+import { hasFeature } from "@/lib/features";
+import { toggleShift } from "./actions";
+import { PushToggle } from "@/components/push-toggle";
 
 export const metadata = { title: "Mein Bereich" };
 
@@ -26,16 +31,29 @@ export default async function MemberAreaPage() {
   const year = currentFeeYear(club);
   const paid = member.feePaidYear === year;
   const loans = await db.loan.findMany({ where: { memberId: member.id, returnedAt: null }, include: { item: true }, orderBy: { lentAt: "asc" } });
-  const [events, docs] = await Promise.all([
+  const withShifts = hasFeature(club, "DIENSTPLAENE") && club.modules.includes("EVENTS");
+  const [events, docs, shifts] = await Promise.all([
     club.modules.includes("EVENTS")
       ? db.event.findMany({
-          where: { clubId: club.id, public: true, startsAt: { gte: new Date() } },
+          where: { clubId: club.id, public: true, startsAt: { gte: new Date() }, ...visibleEventsFor(club, member.id) },
           orderBy: { startsAt: "asc" },
           take: 10,
-          include: { responses: { where: { memberId: member.id } } },
+          include: { responses: { where: { memberId: member.id } }, group: { select: { name: true } } },
         })
       : [],
     club.modules.includes("DOKUMENTE") ? db.document.findMany({ where: { clubId: club.id, visibleToMembers: true }, orderBy: { createdAt: "desc" } }) : [],
+    withShifts
+      ? db.shift.findMany({
+          where: {
+            clubId: club.id,
+            startsAt: { gt: new Date(), lt: daysFromNow(120) },
+            event: { public: true, ...visibleEventsFor(club, member.id) },
+          },
+          orderBy: [{ startsAt: "asc" }, { title: "asc" }],
+          take: 40,
+          include: { event: { select: { title: true } }, signups: { select: { memberId: true } } },
+        })
+      : [],
   ]);
 
   return (
@@ -89,7 +107,9 @@ export default async function MemberAreaPage() {
               <ul className="space-y-3">
                 {events.map((e) => (
                   <li key={e.id}>
-                    <p className="font-medium">{e.title}</p>
+                    <p className="font-medium">
+                      {e.title} {e.group && <Badge tone="loden">{e.group.name}</Badge>}
+                    </p>
                     <p className="text-muted text-sm">
                       {formatDateTime(e.startsAt)}
                       {e.location ? ` · ${e.location}` : ""}
@@ -102,6 +122,41 @@ export default async function MemberAreaPage() {
             )}
             <p className="mt-5 mb-2 text-sm font-medium">In deinen Kalender übernehmen</p>
             <CalendarSubscribe url={clubUrl(club.slug, `/api/kalender/${club.calendarToken}.ics`)} />
+          </Panel>
+        )}
+        {withShifts && shifts.length > 0 && (
+          <Panel title="Helferdienste">
+            <ul className="divide-line divide-y" data-testid="member-shifts">
+              {shifts.map((s) => {
+                const mine = s.signups.some((x) => x.memberId === member.id);
+                const free = s.slots - s.signups.length;
+                return (
+                  <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div>
+                      <p className="font-medium">
+                        {s.title} <span className="text-muted font-normal">· {s.event.title}</span>
+                      </p>
+                      <p className="text-muted text-sm">
+                        {shiftTime(s)} · {mine ? "du bist dabei" : free > 0 ? `${free} von ${s.slots} frei` : "voll besetzt"}
+                      </p>
+                    </div>
+                    {(mine || free > 0) && (
+                      <form action={toggleShift}>
+                        <input type="hidden" name="shiftId" value={s.id} />
+                        <button
+                          aria-label={`${mine ? "Austragen aus" : "Eintragen für"} ${s.title} ${s.event.title}`}
+                          className={
+                            mine ? "border-line hover:border-danger h-8 rounded-md border px-3 text-sm" : "bg-loden h-8 rounded-md px-3 text-sm text-white"
+                          }
+                        >
+                          {mine ? "Austragen" : "Ich helfe"}
+                        </button>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </Panel>
         )}
         {club.modules.includes("DOKUMENTE") && (
@@ -173,6 +228,9 @@ export default async function MemberAreaPage() {
             )}
           </Panel>
         )}
+        <Panel title="Benachrichtigungen und App">
+          <PushToggle />
+        </Panel>
         <Panel title="Meine Kontaktdaten">
           <ContactForm member={member} />
         </Panel>

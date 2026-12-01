@@ -1,21 +1,22 @@
 import "server-only";
 import { notFound } from "next/navigation";
-import type { Module } from "@prisma/client";
+import type { ClubFeature, Module } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
 import { assertLicensed, LicenseError } from "@/lib/license";
 import { flash } from "@/lib/flash";
 import type { Permission } from "@/lib/permissions";
 
-/** Staff user with permission; the module must be enabled for the club. */
-export async function staff(permission: Permission, module?: Module) {
+/** Staff user with permission; the module (and optional feature) must be enabled for the club. */
+export async function staff(permission: Permission, module?: Module, feature?: ClubFeature) {
   const user = await requirePermission(permission);
   if (module && !user.club.modules.includes(module)) notFound();
+  if (feature && !user.club.features.includes(feature)) notFound();
   return user;
 }
 
 /** Like staff(), but also requires an active license because data is changed. */
-export async function writer(permission: Permission, module?: Module) {
-  const user = await staff(permission, module);
+export async function writer(permission: Permission, module?: Module, feature?: ClubFeature) {
+  const user = await staff(permission, module, feature);
   await assertLicensed(user.clubId);
   return user;
 }

@@ -4,6 +4,7 @@ import {
   Calculator,
   Building2,
   CalendarDays,
+  ClipboardCheck,
   FileText,
   Gauge,
   KeyRound,
@@ -57,6 +58,7 @@ export function ClubShell({ user, children }: { user: CurrentUser; children: Rea
       add(modules.has("MITGLIEDER") && can(user.role, "members:read"), { href: "/inventar", label: "Inventar", icon: <Package /> });
       add(modules.has("FINANZEN") && can(user.role, "finance:read"), { href: "/finanzen", label: "Finanzen", icon: <Landmark /> });
       add(modules.has("FINANZEN") && can(user.role, "finance:read"), { href: "/rechnungen", label: "Rechnungen", icon: <Receipt /> });
+      add(modules.has("FINANZEN") && can(user.role, "finance:read"), { href: "/pruefung", label: "Rechnungsprüfung", icon: <ClipboardCheck /> });
       add(modules.has("EVENTS") && can(user.role, "events:read"), { href: "/events", label: "Termine", icon: <CalendarDays /> });
       add(modules.has("NOTIZEN") && can(user.role, "notes:read"), { href: "/notizen", label: "Notizen", icon: <NotebookPen /> });
       add(modules.has("NOTIZEN") && can(user.role, "notes:read"), { href: "/versammlungen", label: "Versammlungen", icon: <Gavel /> });

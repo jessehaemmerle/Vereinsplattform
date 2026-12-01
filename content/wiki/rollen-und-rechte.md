@@ -1,6 +1,6 @@
 ---
 title: Rollen und Rechte
-description: Was Vereins-Admin, Kassier, Schriftführer, Vorstand und Mitglieder sehen und ändern dürfen.
+description: Was Vereins-Admin, Kassier, Schriftführer, Vorstand, Rechnungsprüfer und Mitglieder sehen und ändern dürfen.
 ---
 
 Jeder Zugang hat genau eine Rolle. Sie legt fest, welche Bereiche jemand sieht und was er ändern darf. Die Rolle vergibt der Vereins-Admin beim Einladen oder später unter **Einstellungen → Vorstand und Zugänge**.
@@ -13,6 +13,7 @@ Jeder Zugang hat genau eine Rolle. Sie legt fest, welche Bereiche jemand sieht u
 | **Kassier** | Finanzen, Mitgliedsbeiträge und Rechnungen bearbeiten; alles andere ansehen |
 | **Schriftführer** | Mitglieder, Termine, Notizen, Dokumente und Rundschreiben bearbeiten; Finanzen ansehen |
 | **Vorstand** | alles ansehen, nichts ändern |
+| **Rechnungsprüfer** | Finanzen, Rechnungen, Mitglieder, Protokolle und Dokumente ansehen; die [Rechnungsprüfung](/rechnungspruefung) durchführen und den Prüfbericht erstellen |
 | **Mitglied** | nur den eigenen [Mitgliederbereich](/mitgliederbereich) |
 
 ## Gut zu wissen

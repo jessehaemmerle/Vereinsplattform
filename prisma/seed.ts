@@ -14,7 +14,7 @@ async function main() {
   };
   await db.club.deleteMany({ where: { OR: [{ slug: "musikverein-gruenbach" }, { name: "Musikverein Grünbach" }] } });
   await db.license.deleteMany({ where: { key: "VP-DEMO-DEMO-DEMO-DEMO" } });
-  await db.user.deleteMany({ where: { email: { in: ["obfrau@demo.at", "kassier@demo.at", "mitglied@demo.at"] } } });
+  await db.user.deleteMany({ where: { email: { in: ["obfrau@demo.at", "kassier@demo.at", "mitglied@demo.at", "pruefer@demo.at"] } } });
 
   const plans = [
     {
@@ -424,8 +424,82 @@ async function main() {
       body: "Hallo {{vorname}},\n\nbitte denk an deinen Mitgliedsbeitrag von {{beitrag}}.\nIBAN: {{iban}}\n\nDanke und liebe Grüße\nDer Vorstand",
     },
   });
+  // Zusatzfunktionen: Online-Beitritt, Gruppen, Dienstpläne, Ehrungen
+  await db.club.update({
+    where: { id: club.id },
+    data: {
+      features: ["BEITRITT", "GRUPPEN", "DIENSTPLAENE", "EHRUNGEN"],
+      joinIntro: "Du spielst ein Instrument oder willst es lernen? Wir freuen uns auf dich! Proben sind jeden Freitag um 20 Uhr.",
+    },
+  });
+  await db.user.create({ data: { email: "pruefer@demo.at", name: "Karl Wimmer", passwordHash: password, role: "RECHNUNGSPRUEFER", clubId: club.id } });
+  const jugend = await db.group.create({ data: { clubId: club.id, name: "Jugend", description: "Jugendorchester" } });
+  const blech = await db.group.create({ data: { clubId: club.id, name: "Blech" } });
+  await db.groupMember.createMany({
+    data: [
+      ...["Wagner", "Moser", "Bauer", "Steiner"].map((last) => ({ groupId: jugend.id, memberId: byLast(last).id, leader: last === "Steiner" })),
+      { groupId: blech.id, memberId: byLast("Moser").id },
+      { groupId: blech.id, memberId: byLast("Hofer").id, leader: true },
+    ],
+  });
+  await db.event.create({ data: { clubId: club.id, title: "Jugendprobe", location: "Probelokal", startsAt: soon(5, 17), groupId: jugend.id } });
+  const fest = await db.event.create({
+    data: {
+      clubId: club.id,
+      title: "Frühschoppen beim Feuerwehrfest",
+      location: "Festzelt Grünbach",
+      startsAt: soon(12, 10),
+      description: "Wir spielen und schenken aus.",
+    },
+  });
+  const shiftAt = (h: number) => new Date(fest.startsAt.getTime() + h * 3_600_000);
+  const ausschank = await db.shift.create({
+    data: { clubId: club.id, eventId: fest.id, title: "Ausschank", startsAt: shiftAt(0), endsAt: shiftAt(4), slots: 3, notes: "Treffpunkt beim Zelt" },
+  });
+  const kassa = await db.shift.create({ data: { clubId: club.id, eventId: fest.id, title: "Kassa", startsAt: shiftAt(0), endsAt: shiftAt(4), slots: 2 } });
+  await db.shift.create({ data: { clubId: club.id, eventId: fest.id, title: "Abbau", startsAt: shiftAt(4), endsAt: shiftAt(6), slots: 4 } });
+  await db.shiftSignup.createMany({
+    data: [
+      { shiftId: ausschank.id, memberId: byLast("Huber").id },
+      { shiftId: ausschank.id, memberId: byLast("Gruber").id },
+      { shiftId: kassa.id, memberId: byLast("Leitner").id },
+    ],
+  });
+  await db.honor.create({
+    data: {
+      clubId: club.id,
+      memberId: byLast("Pichler").id,
+      title: "Ehrennadel in Gold",
+      awardedOn: new Date(Date.UTC(2020, 3, 18)),
+      note: "Generalversammlung 2020",
+    },
+  });
+  await db.budgetLine.createMany({
+    data: [
+      { type: "EINNAHME" as const, category: "Mitgliedsbeitrag", amount: 350 },
+      { type: "EINNAHME" as const, category: "Förderung", amount: 1500 },
+      { type: "EINNAHME" as const, category: "Veranstaltung", amount: 3000 },
+      { type: "EINNAHME" as const, category: "Spende", amount: 500 },
+      { type: "AUSGABE" as const, category: "Material", amount: 800 },
+      { type: "AUSGABE" as const, category: "Miete", amount: 1200 },
+      { type: "AUSGABE" as const, category: "Versicherung", amount: 400 },
+      { type: "AUSGABE" as const, category: "Eventkosten", amount: 1500 },
+    ].map((l) => ({ ...l, clubId: club.id, year })),
+  });
+  await db.membershipApplication.create({
+    data: {
+      clubId: club.id,
+      firstName: "Paul",
+      lastName: "Neumann",
+      email: "paul.neumann@demo.at",
+      city: "Grünbach",
+      zip: "4264",
+      message: "Ich spiele seit drei Jahren Posaune.",
+    },
+  });
+
   console.log(
-    "Demo-Vereine angelegt (Passwort demo-passwort-123):\n  musikverein-gruenbach: obfrau@demo.at, kassier@demo.at, mitglied@demo.at\n  sportunion-tal: obmann@demo.at",
+    "Demo-Vereine angelegt (Passwort demo-passwort-123):\n  musikverein-gruenbach: obfrau@demo.at, kassier@demo.at, pruefer@demo.at, mitglied@demo.at\n  sportunion-tal: obmann@demo.at",
   );
 }
 

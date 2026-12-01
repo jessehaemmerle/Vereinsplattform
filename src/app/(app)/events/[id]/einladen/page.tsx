@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/misc";
 import { MessageForm } from "@/components/message-form";
 import { RecipientGroups } from "@/components/recipient-groups";
 import { inviteToEvent } from "../../actions";
+import { groupOptions } from "@/lib/groups";
 
 export const metadata = { title: "Zum Termin einladen" };
 
@@ -18,6 +19,7 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
     db.member.groupBy({ by: ["status"], where: { clubId: user.clubId }, _count: true }),
   ]);
   if (!event) notFound();
+  const groups = await groupOptions(user.club);
   const body = `Hallo {{vorname}},\n\nwir laden dich herzlich ein: {{termin}} am {{datum}}${event.location ? " in {{ort}}" : ""}.\n\n${event.description ?? ""}\n\nLiebe Grüße\n{{verein}}`;
   return (
     <>
@@ -28,7 +30,7 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
         cancelHref="/events"
         defaults={{ subject: `Einladung: ${event.title}`, body }}
       >
-        <RecipientGroups counts={Object.fromEntries(counts.map((c) => [c.status, c._count]))} />
+        <RecipientGroups counts={Object.fromEntries(counts.map((c) => [c.status, c._count]))} groups={groups} selectedGroup={event.groupId ?? undefined} />
         <p className="text-muted text-sm">Zusätzliche Platzhalter: {"{{termin}}, {{datum}}, {{ort}}"}</p>
       </MessageForm>
     </>

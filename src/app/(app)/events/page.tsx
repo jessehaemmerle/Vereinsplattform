@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, MapPin, Plus, Users } from "lucide-react";
+import { BarChart3, ClipboardList, MapPin, Plus, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
@@ -8,6 +8,7 @@ import { clubUrl } from "@/lib/hosts";
 import { LinkButton } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader, Panel } from "@/components/ui/misc";
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
+import { hasFeature } from "@/lib/features";
 
 export const metadata = { title: "Termine" };
 
@@ -24,8 +25,13 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     where: { clubId: user.clubId, startsAt: past ? { lt: now } : { gte: new Date(now.getTime() - 12 * 3_600_000) } },
     orderBy: { startsAt: past ? "desc" : "asc" },
     take: 200,
-    include: { responses: { select: { status: true, attended: true } } },
+    include: {
+      responses: { select: { status: true, attended: true } },
+      group: { select: { name: true } },
+      shifts: { select: { slots: true, _count: { select: { signups: true } } } },
+    },
   });
+  const shifts = hasFeature(user.club, "DIENSTPLAENE");
   const canWrite = can(user.role, "events:write");
   const canMail = can(user.role, "mail:send") && user.club.modules.includes("KOMMUNIKATION");
 
@@ -94,6 +100,12 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                     {e.description && <p className="mt-2 line-clamp-2 text-sm">{e.description}</p>}
                     <div className="mt-2 flex flex-wrap gap-2">
                       {!e.public && <Badge>intern</Badge>}
+                      {e.group && <Badge tone="loden">{e.group.name}</Badge>}
+                      {shifts && e.shifts.length > 0 && (
+                        <Badge tone={e.shifts.every((s) => s._count.signups >= s.slots) ? "ok" : "warn"}>
+                          Dienste {e.shifts.reduce((n, s) => n + Math.min(s._count.signups, s.slots), 0)}/{e.shifts.reduce((n, s) => n + s.slots, 0)} besetzt
+                        </Badge>
+                      )}
                       {e.cost && <Badge tone="danger">Kosten {formatEur(e.cost)}</Badge>}
                       {e.rsvp && (
                         <Badge tone="ok">
@@ -107,6 +119,11 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                     {(e.rsvp || past || e.attendanceRecordedAt) && (
                       <LinkButton href={`/events/${e.id}/teilnahme`} variant="secondary" size="sm">
                         <Users className="size-4" /> Teilnahme
+                      </LinkButton>
+                    )}
+                    {shifts && (e.shifts.length > 0 || (canWrite && !past)) && (
+                      <LinkButton href={`/events/${e.id}/dienste`} variant="secondary" size="sm">
+                        <ClipboardList className="size-4" /> Dienstplan
                       </LinkButton>
                     )}
                     {canMail && !past && (

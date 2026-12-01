@@ -1,5 +1,6 @@
 import { staff } from "@/lib/guard";
 import { feeCategoryOptions } from "@/lib/fee-categories";
+import { groupOptions } from "@/lib/groups";
 import { PageHeader } from "@/components/ui/misc";
 import { MemberForm } from "../member-form";
 import { saveMember } from "../actions";
@@ -11,7 +12,12 @@ export default async function NewMemberPage() {
   return (
     <>
       <PageHeader title="Mitglied anlegen" />
-      <MemberForm action={saveMember.bind(null, null)} cancelHref="/mitglieder" categories={await feeCategoryOptions(user.clubId)} />
+      <MemberForm
+        action={saveMember.bind(null, null)}
+        cancelHref="/mitglieder"
+        categories={await feeCategoryOptions(user.clubId)}
+        groups={await groupOptions(user.club)}
+      />
     </>
   );
 }

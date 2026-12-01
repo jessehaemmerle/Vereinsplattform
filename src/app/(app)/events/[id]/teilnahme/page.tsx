@@ -18,8 +18,9 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const event = await db.event.findFirst({ where: { id, clubId: user.clubId }, include: { responses: true } });
   if (!event) notFound();
+  const forGroup = event.groupId && user.club.features.includes("GRUPPEN") ? { groups: { some: { groupId: event.groupId } } } : {};
   const members = await db.member.findMany({
-    where: { clubId: user.clubId, OR: [{ status: { not: "AUSGETRETEN" } }, { id: { in: event.responses.map((r) => r.memberId) } }] },
+    where: { clubId: user.clubId, OR: [{ status: { not: "AUSGETRETEN" }, ...forGroup }, { id: { in: event.responses.map((r) => r.memberId) } }] },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     select: { id: true, firstName: true, lastName: true, status: true },
   });

@@ -44,3 +44,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /e2e/.auth
+
+# rclone remote for the backup copy (contains credentials)
+docker/backup/rclone/*
+!docker/backup/rclone/.gitkeep

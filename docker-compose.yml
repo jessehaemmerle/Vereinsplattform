@@ -30,8 +30,45 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-verein}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-verein}
       UPLOAD_DIR: /data/uploads
       APP_SECRET: ${APP_SECRET:?APP_SECRET in .env setzen (mind. 32 Zeichen)}
+      # status of the automatic backup, shown to platform admins (read-only)
+      BACKUP_STATUS_FILE: /backups/status.json
     volumes:
       - uploads:/data/uploads
+      - ${BACKUP_PATH:-backups}:/backups:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Tägliche Datensicherung von Datenbank und Dateien mit Wiederherstellungsprobe (siehe docs/datensicherung.md)
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/scripts/backup.sh"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-verein}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-verein}
+      UPLOAD_DIR: /data/uploads
+      BACKUP_DIR: /backups
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-2}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-8}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-12}
+      # second location (strongly recommended), e.g. "storagebox:vereinsplattform" – remote defined in docker/backup/rclone/rclone.conf
+      BACKUP_RCLONE_REMOTE: ${BACKUP_RCLONE_REMOTE:-}
+      RCLONE_CONFIG: /config/rclone.conf
+    volumes:
+      - ./docker/backup:/scripts:ro
+      - ./docker/backup/rclone:/config:ro
+      - uploads:/data/uploads
+      # a host path (e.g. a mounted storage box) instead of the volume: BACKUP_PATH=/mnt/backup in .env
+      - ${BACKUP_PATH:-backups}:/backups
     depends_on:
       db:
         condition: service_healthy
@@ -62,5 +99,6 @@ services:
 volumes:
   db_data:
   uploads:
+  backups:
   caddy_data:
   caddy_config:

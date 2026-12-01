@@ -136,7 +136,7 @@ Methode: Code-Review entlang der Einstiegspunkte, mechanische Prüfung aller Ser
 ## 4. Grenzen
 - Kein Penetrationstest gegen ein Produktivsystem, keine Prüfung des Servers selbst (SSH, Firewall, Backups, Betriebssystem-Updates).
 - Die Zustellbarkeit von E-Mails (SPF, DKIM, DMARC der Absenderdomain) muss beim Mailanbieter eingerichtet werden.
-- Backups von `db_data` und `uploads` sollten verschlüsselt und außerhalb des Servers liegen; das ist nicht Teil des Repositories.
+- Backups: Der Dienst `backup` sichert nachts (siehe Nachtrag unten). Die Kopie außerhalb des Servers muss der Betreiber einrichten (`BACKUP_RCLONE_REMOTE`).
 
 ## Nachtrag: Lastschrift, Kontoauszug, Inventar, Versammlungen
 
@@ -145,3 +145,14 @@ Methode: Code-Review entlang der Einstiegspunkte, mechanische Prüfung aller Ser
 - **Bankdaten:** IBANs werden per Prüfziffer (mod 97) validiert, Gläubiger-IDs ebenso. Die Bankdatei wird bei jedem Download aus der Datenbank erzeugt und nicht gespeichert; alle Texte darin sind auf den SEPA-Zeichensatz beschränkt und XML-maskiert.
 - **Kontoauszug:** Upload höchstens 2 MB, nur Text (XML/CSV); die Datei wird nicht abgelegt, nur die erkannten Zeilen. Der XML-Leser wertet keine Entitäten oder DTDs aus (kein XXE). Ein Fingerabdruck je Zeile verhindert doppelte Buchungen.
 - **Automatische Erinnerungen:** nur für ausgestellte, überfällige Rechnungen mit E-Mail-Adresse, nur bei aktiver Lizenz, höchstens die eingestellte Anzahl.
+
+## Nachtrag: Rechnungsprüfung, Online-Beitritt, Gruppen, Dienstpläne, Ehrungen, Budget, Push, Datensicherung
+
+- **Rechnungsprüfung:** Die Rolle `RECHNUNGSPRUEFER` hat nur Leserechte plus `audit:write`. `audit:write` fehlt bewusst auch dem Vereins-Admin, damit der Vorstand seine eigenen Buchungen nicht abhaken kann. Abgehakt werden nur Buchungen des eigenen Vereins im geprüften Jahr. Nach dem Abschluss lehnt das Kassabuch Änderungen an Buchungen dieses Jahres ab.
+- **Online-Beitritt:** Das öffentliche Formular ist nur aktiv, wenn der Verein es einschaltet. Es hat dieselbe Abwehr wie das Kontaktformular (Honeypot, signierte Zeitfalle, Rate-Limit je IP) und zusätzlich höchstens 200 offene Anträge je Verein. Die Antwort verrät nicht, ob eine Adresse schon einen Antrag hat. Bestehende Mitglieder bekommen einen Hinweis. Anträge werden nach der Entscheidung gelöscht.
+- **Zusatzfunktionen:** Seiten und Aktionen prüfen den Schalter serverseitig (`staff`/`writer` mit Feature), ein ausgeschaltetes Feature liefert 404.
+- **Gruppen:** Gruppen-IDs aus Formularen werden gegen den Verein geprüft. Gruppentermine sind im Mitgliederbereich und für Zusagen und Dienste nur für Mitglieder der Gruppe erreichbar.
+- **Dienstpläne:** Mitglieder tragen sich nur in Dienste sichtbarer Termine ihres Vereins vor Beginn ein. Die Platzzahl wird auch bei gleichzeitigen Eintragungen eingehalten (der spätere tritt zurück).
+- **Push (Web Push, VAPID):** Der private Schlüssel liegt AES-256-GCM-verschlüsselt mit `APP_SECRET` in der Datenbank. Push-Adressen werden nur akzeptiert, wenn sie per https auf die Push-Dienste von Google, Mozilla, Apple oder Microsoft zeigen. Sonst könnte ein angemeldeter Benutzer den Server interne Adressen aufrufen lassen (SSRF). Höchstens 10 Geräte je Person, ungültige Abos werden bei 404/410 gelöscht. Benachrichtigungen enthalten nur Titel, Datum und Ort; Rundschreiben selbst bleiben in der E-Mail. Der Service Worker öffnet bei Klick nur Pfade der eigenen Seite. Die CSP erlaubt dafür `worker-src 'self'` und `manifest-src 'self'`.
+- **Abhängigkeit `web-push`:** auf 3.6.7 (Januar 2024, Maintainer von Mozilla) festgelegt. Die erst seit Kurzem verfügbare 4.0.0 wurde bewusst nicht übernommen.
+- **Datensicherung:** Der Dienst `backup` erstellt jede Nacht Dump und Datei-Archiv, spielt den Dump in eine Prüf-Datenbank ein und hält Prüfsummen fest. Die Kopie an einen zweiten Ort (rclone, empfohlen mit `crypt`) liest ihre Zugangsdaten aus `docker/backup/rclone/rclone.conf`, die in `.gitignore` steht. Die App liest nur `status.json` (Volume schreibgeschützt eingebunden) und warnt die Plattform-Admins bei fehlender oder fehlgeschlagener Sicherung.
