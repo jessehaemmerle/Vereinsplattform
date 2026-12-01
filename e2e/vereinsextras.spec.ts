@@ -251,7 +251,11 @@ test("App: Manifest, Symbol, Service Worker und Schalter für Benachrichtigungen
 
   await context.grantPermissions(["notifications"]);
   await login(page, CLUB, "mitglied@demo.at");
-  await expect(page.getByTestId("push-toggle").getByRole("button", { name: "Benachrichtigungen einschalten" })).toBeVisible();
+  // headless shells without the Push API get the explanation instead of the button
+  const supported = await page.evaluate(() => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
+  const toggle = page.getByTestId("push-toggle");
+  if (supported) await expect(toggle.getByRole("button", { name: "Benachrichtigungen einschalten" })).toBeVisible();
+  else await expect(toggle).toContainText("Dieser Browser unterstützt keine Benachrichtigungen.");
 });
 
 test("Plattform-Verwaltung zeigt den Stand der Datensicherung", async ({ page }) => {
