@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const { fromHeader, renderHtml } = await import("./mail");
@@ -37,5 +37,58 @@ describe("describeMailError", async () => {
     expect(describeMailError({ code: "EDNS", message: "getaddrinfo ENOTFOUND smtp.x" })).toContain("nicht gefunden");
     expect(describeMailError({ code: "EAUTH", responseCode: 535 })).toContain("SMTP_USER");
     expect(describeMailError({ code: "ESOCKET", message: "Greeting never received" })).toContain("Keine Antwort");
+  });
+});
+
+describe("mail server that never answers", () => {
+  /** Fresh module per case: the transporter is created once per process. */
+  async function verifyAgainst(port: number, secure: boolean) {
+    vi.resetModules();
+    Object.assign(process.env, { SMTP_HOST: "127.0.0.1", SMTP_PORT: String(port), SMTP_SECURE: String(secure), SMTP_TIMEOUT_SECONDS: "1" });
+    const { verifyMailSetup } = await import("./mail");
+    const started = Date.now();
+    const result = await verifyMailSetup();
+    return { ...result, ms: Date.now() - started };
+  }
+
+  async function server(onConnection: (socket: import("node:net").Socket) => void) {
+    const net = await import("node:net");
+    const srv = net.createServer(onConnection);
+    await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", resolve));
+    return { srv, port: (srv.address() as import("node:net").AddressInfo).port };
+  }
+
+  afterEach(() => {
+    for (const key of ["SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "SMTP_TIMEOUT_SECONDS"]) delete process.env[key];
+  });
+
+  it("gives up after the timeout instead of hanging (e.g. port 465 without SMTP_SECURE)", async () => {
+    const sockets: import("node:net").Socket[] = [];
+    const { srv, port } = await server((s) => sockets.push(s)); // accepts, never greets
+    const result = await verifyAgainst(port, false);
+    sockets.forEach((s) => s.destroy());
+    srv.close();
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("Keine Antwort vom Mailserver");
+    expect(result.ms).toBeLessThan(5000);
+  });
+
+  it("names the encryption when SMTP_SECURE=true meets a plain SMTP port", async () => {
+    const { srv, port } = await server((s) => s.write("220 mail.example ESMTP\r\n"));
+    const result = await verifyAgainst(port, true);
+    srv.close();
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("Verschlüsselung passt nicht zum Port");
+  });
+});
+
+describe("smtpConfigHint", async () => {
+  const { smtpConfigHint } = await import("./mail");
+  it("spots port and encryption that do not belong together", () => {
+    expect(smtpConfigHint(465, false)).toContain("SMTP_SECURE=true");
+    expect(smtpConfigHint(587, true)).toContain("SMTP_SECURE=false");
+    expect(smtpConfigHint(25, false)).toContain("Port 25");
+    expect(smtpConfigHint(587, false)).toBe("");
+    expect(smtpConfigHint(465, true)).toBe("");
   });
 });

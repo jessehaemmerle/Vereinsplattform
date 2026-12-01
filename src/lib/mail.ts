@@ -4,16 +4,39 @@ import { platformName } from "@/lib/platform";
 
 let transporter: Transporter | null = null;
 
+/**
+ * nodemailer waits up to 2 minutes for a connection and 10 minutes for answers by default: a blocked port or a
+ * wrong SMTP_SECURE then looks like a button that never finishes. We give up after SMTP_TIMEOUT_SECONDS (15).
+ */
+function timeoutMs() {
+  const seconds = Number(process.env.SMTP_TIMEOUT_SECONDS);
+  return (Number.isFinite(seconds) && seconds > 0 ? seconds : 15) * 1000;
+}
+
 function getTransporter() {
   if (!transporter) {
+    const timeout = timeoutMs();
     transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST ?? "localhost",
       port: Number(process.env.SMTP_PORT ?? 1025),
       secure: process.env.SMTP_SECURE === "true",
       auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
+      connectionTimeout: timeout,
+      greetingTimeout: timeout,
+      dnsTimeout: timeout,
+      socketTimeout: timeout * 2, // sending attachments takes a moment longer
     });
   }
   return transporter;
+}
+
+/** Port and encryption that do not belong together – the most common cause of a hanging connection. */
+export function smtpConfigHint(port = Number(process.env.SMTP_PORT), secure = process.env.SMTP_SECURE === "true") {
+  if (port === 465 && !secure) return " Port 465 braucht SMTP_SECURE=true.";
+  if ((port === 587 || port === 25 || port === 2525) && secure)
+    return ` Port ${port} braucht SMTP_SECURE=false (die Verschlüsselung wird dort per STARTTLS ausgehandelt).`;
+  if (port === 25) return " Viele Hoster sperren ausgehend Port 25 – nimm Port 587 (SMTP_SECURE=false) oder 465 (SMTP_SECURE=true).";
+  return "";
 }
 
 export function mailConfigured() {
@@ -82,7 +105,10 @@ export function describeMailError(error: unknown) {
   const has = (code: string) => e.code === code || (e.message ?? "").includes(code);
   if (has("ECONNREFUSED")) return "Der Mailserver lehnt die Verbindung ab – stimmen SMTP_HOST und SMTP_PORT?";
   if (has("ENOTFOUND") || has("EAI_AGAIN") || e.code === "EDNS") return "Der Mailserver wurde nicht gefunden – SMTP_HOST prüfen.";
-  if (has("ETIMEDOUT") || e.code === "ESOCKET") return "Keine Antwort vom Mailserver – Port, SMTP_SECURE oder Firewall prüfen.";
+  if (has("wrong version number") || has("packet length too long") || has("ERR_SSL"))
+    return `Verschlüsselung passt nicht zum Port.${smtpConfigHint() || " SMTP_SECURE prüfen: true für Port 465, false für 587."}`;
+  if (has("ETIMEDOUT") || e.code === "ESOCKET" || e.code === "ECONNECTION")
+    return `Keine Antwort vom Mailserver (Port ${process.env.SMTP_PORT ?? "?"}).${smtpConfigHint() || " Ist der Port ausgehend gesperrt? Port und SMTP_SECURE prüfen."}`;
   if (e.code === "EAUTH" || e.responseCode === 535) return "Anmeldung am Mailserver fehlgeschlagen – SMTP_USER und SMTP_PASSWORD prüfen.";
   if (e.responseCode === 550 || e.responseCode === 553) return "Der Mailserver akzeptiert die Absenderadresse nicht – SMTP_FROM prüfen.";
   return e.message ?? String(error);
