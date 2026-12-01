@@ -19,7 +19,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: club.name, template: `%s · ${club.name}` },
     description: `Mitgliederbereich und Verwaltung des ${club.name}`,
-    icons: icon ? { icon } : undefined,
+    icons: { ...(icon ? { icon } : {}), apple: "/api/app-icon?size=180" },
+    // installable as an app on phones (home screen), with push notifications
+    manifest: "/app.webmanifest",
+    appleWebApp: { capable: true, title: club.name, statusBarStyle: "default" },
     robots: { index: false },
   };
 }

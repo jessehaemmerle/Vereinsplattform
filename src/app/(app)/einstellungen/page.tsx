@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireClubUser } from "@/lib/auth";
-import { can, ROLE_LABELS } from "@/lib/permissions";
+import { can, ROLE_LABELS, STAFF_ROLES } from "@/lib/permissions";
 import { activeLicense } from "@/lib/license";
 import { formatDate, formatDateTime, formatEur } from "@/lib/format";
 import { InvoiceStatus } from "@/components/invoices/invoice-views";
@@ -9,10 +9,11 @@ import { clubUrl } from "@/lib/hosts";
 import { Badge, Dl, PageHeader, Panel } from "@/components/ui/misc";
 import { ActionButton } from "@/components/ui/confirm-form";
 import { CopyField } from "@/components/copy-field";
-import { ClubForm, InviteForm, MfaPolicyForm, PasswordForm, ProfileForm } from "./forms";
+import { ClubForm, FeaturesForm, InviteForm, MfaPolicyForm, PasswordForm, ProfileForm } from "./forms";
 import { BrandingForm } from "./branding-form";
 import { changeRole, regenerateCalendarToken, resetUserMfa } from "./actions";
 import { assetUrl } from "@/lib/branding";
+import { PushToggle } from "@/components/push-toggle";
 
 export const metadata = { title: "Einstellungen" };
 
@@ -42,6 +43,20 @@ export default async function SettingsPage() {
         {manage && (
           <Panel title="Verein" className="lg:col-span-2">
             <ClubForm club={{ ...club, openingBalance: club.openingBalance.toFixed(2).replace(".", ",") }} />
+          </Panel>
+        )}
+        {manage && (
+          <Panel title="Zusatzfunktionen" className="lg:col-span-2">
+            <p className="text-muted mb-5 text-sm">
+              Schalte nur ein, was euer Verein braucht. Ausgeschaltete Funktionen verschwinden aus Menü und Mitgliederbereich, die Daten bleiben erhalten.
+            </p>
+            <FeaturesForm enabled={club.features} joinIntro={club.joinIntro ?? ""} joinUrl={clubUrl(club.slug, "/beitreten")} />
+            {club.features.includes("BEITRITT") && (
+              <>
+                <p className="mt-6 mb-2 text-sm font-medium">Link zum Beitrittsformular (z. B. für eure Website)</p>
+                <CopyField value={clubUrl(club.slug, "/beitreten")} />
+              </>
+            )}
           </Panel>
         )}
         {manage && (
@@ -81,7 +96,7 @@ export default async function SettingsPage() {
                         aria-label={`Rolle von ${s.name}`}
                         className="border-line bg-surface h-8 rounded-md border px-2 text-sm"
                       >
-                        {(["ADMIN", "KASSIER", "SCHRIFTFUEHRER", "VORSTAND"] as const).map((r) => (
+                        {STAFF_ROLES.map((r) => (
                           <option key={r} value={r}>
                             {ROLE_LABELS[r]}
                           </option>
@@ -181,6 +196,11 @@ export default async function SettingsPage() {
         <Panel title="Passwort ändern">
           <PasswordForm />
         </Panel>
+        {!user.member && (
+          <Panel title="Benachrichtigungen und App">
+            <PushToggle />
+          </Panel>
+        )}
       </div>
     </>
   );

@@ -13,6 +13,7 @@ enum Role {
   KASSIER
   SCHRIFTFUEHRER
   VORSTAND
+  RECHNUNGSPRUEFER
   MITGLIED
 }
 
@@ -95,6 +96,19 @@ enum BankEntryState {
   IGNORED
 }
 
+/// optional features a club switches on itself (Einstellungen → Zusatzfunktionen)
+enum ClubFeature {
+  BEITRITT
+  GRUPPEN
+  DIENSTPLAENE
+  EHRUNGEN
+}
+
+enum AuditCheckState {
+  OK
+  QUERY
+}
+
 enum Module {
   MITGLIEDER
   FINANZEN
@@ -105,36 +119,36 @@ enum Module {
 }
 
 model Club {
-  id                String    @id @default(cuid())
-  name              String    @unique
-  slug              String    @unique
+  id                String        @id @default(cuid())
+  name              String        @unique
+  slug              String        @unique
   email             String?
   address           String?
   iban              String?
   bic               String?
   bankName          String?
   vatId             String? /// UID-Nummer, if the club has one
-  taxMode           TaxMode   @default(NICHT_STEUERBAR)
-  invoicePrefix     String    @default("RE")
-  paymentTermsDays  Int       @default(14)
+  taxMode           TaxMode       @default(NICHT_STEUERBAR)
+  invoicePrefix     String        @default("RE")
+  paymentTermsDays  Int           @default(14)
   feeYear           Int? /// fee year started early by hand; the calendar year applies when it is higher or unset
   creditorId        String? /// SEPA-Gläubiger-ID (Creditor Identifier) for direct debits
   /// automatic payment reminders: days after the due date (and between reminders); null = off
   reminderAfterDays Int?
-  reminderMax       Int       @default(2)
+  reminderMax       Int           @default(2)
   /// notice period for general meetings according to the statutes
-  meetingNoticeDays Int       @default(14)
+  meetingNoticeDays Int           @default(14)
   invoiceFooter     String?
   logoPath          String?
   /// subdomain used before the last change; redirects until slugChangedAt + 90 days
-  previousSlug      String?   @unique
+  previousSlug      String?       @unique
   slugChangedAt     DateTime?
   // White-label branding
   /// who in this club must use a second factor
-  mfaPolicy         MfaPolicy @default(OPTIONAL)
-  primaryColor      String    @default("#2e5a44")
-  accentColor       String    @default("#a87a1f")
-  fontKey           String    @default("schibsted")
+  mfaPolicy         MfaPolicy     @default(OPTIONAL)
+  primaryColor      String        @default("#2e5a44")
+  accentColor       String        @default("#a87a1f")
+  fontKey           String        @default("schibsted")
   logoDarkPath      String?
   faviconPath       String?
   loginTitle        String?
@@ -142,10 +156,14 @@ model Club {
   loginImagePath    String?
   emailSenderName   String?
   emailFooter       String?
-  openingBalance    Decimal   @default(0) @db.Decimal(12, 2)
-  calendarToken     String    @unique @default(uuid())
-  modules           Module[]  @default([MITGLIEDER, FINANZEN, EVENTS, NOTIZEN, DOKUMENTE, KOMMUNIKATION])
-  createdAt         DateTime  @default(now())
+  openingBalance    Decimal       @default(0) @db.Decimal(12, 2)
+  calendarToken     String        @unique @default(uuid())
+  modules           Module[]      @default([MITGLIEDER, FINANZEN, EVENTS, NOTIZEN, DOKUMENTE, KOMMUNIKATION])
+  /// optional features switched on by the club itself
+  features          ClubFeature[] @default([])
+  /// text above the public membership application form
+  joinIntro         String?
+  createdAt         DateTime      @default(now())
 
   users            User[]
   members          Member[]
@@ -153,8 +171,8 @@ model Club {
   events           Event[]
   notes            Note[]
   documents        Document[]
-  invoices         Invoice[]        @relation("IssuedBy")
-  receivedInvoices Invoice[]        @relation("ReceivedBy")
+  invoices         Invoice[]               @relation("IssuedBy")
+  receivedInvoices Invoice[]               @relation("ReceivedBy")
   contacts         Contact[]
   templates        EmailTemplate[]
   licenses         License[]
@@ -165,6 +183,12 @@ model Club {
   meetings         Meeting[]
   debitRuns        DirectDebitRun[]
   bankImports      BankImport[]
+  applications     MembershipApplication[]
+  groups           Group[]
+  shifts           Shift[]
+  honors           Honor[]
+  audits           Audit[]
+  budgetLines      BudgetLine[]
 }
 
 model User {
@@ -190,11 +214,12 @@ model User {
   totpLastStep       Int? /// last accepted 30 s step – blocks replay of a code
   recoveryHashes     String[]  @default([])
 
-  sessions   Session[]
-  passkeys   Passkey[]
-  tokens     Token[]
-  documents  Document[]
-  activities Activity[]
+  sessions          Session[]
+  passkeys          Passkey[]
+  pushSubscriptions PushSubscription[]
+  tokens            Token[]
+  documents         Document[]
+  activities        Activity[]
 
   @@index([clubId])
 }
@@ -265,6 +290,9 @@ model Member {
   invoices     Invoice[]
   responses    EventResponse[]
   loans        Loan[]
+  groups       GroupMember[]
+  shiftSignups ShiftSignup[]
+  honors       Honor[]
 
   @@unique([clubId, email])
   @@unique([clubId, sepaMandateRef])
@@ -272,24 +300,25 @@ model Member {
 }
 
 model Transaction {
-  id          String   @id @default(cuid())
+  id          String       @id @default(cuid())
   clubId      String
-  club        Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  club        Club         @relation(fields: [clubId], references: [id], onDelete: Cascade)
   type        TxType
   category    String
-  amount      Decimal  @db.Decimal(12, 2)
-  date        DateTime @db.Date
+  amount      Decimal      @db.Decimal(12, 2)
+  date        DateTime     @db.Date
   description String?
   memberId    String?
-  member      Member?  @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  member      Member?      @relation(fields: [memberId], references: [id], onDelete: SetNull)
   /// set for the automatic fee booking of a member for that year
   feeYear     Int?
-  eventId     String?  @unique
-  event       Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  eventId     String?      @unique
+  event       Event?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
   /// booking created when an invoice of the club was marked as paid
-  invoiceId   String?  @unique
-  invoice     Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  createdAt   DateTime @default(now())
+  invoiceId   String?      @unique
+  invoice     Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+  auditChecks AuditCheck[]
 
   @@unique([memberId, feeYear])
   @@index([clubId, date])
@@ -310,7 +339,11 @@ model Event {
   rsvp                 Boolean         @default(false)
   /// attendance was recorded by the board
   attendanceRecordedAt DateTime?
+  /// only for this group (null = whole club)
+  groupId              String?
+  group                Group?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
   createdAt            DateTime        @default(now())
+  shifts               Shift[]
   transaction          Transaction?
   responses            EventResponse[]
   meeting              Meeting?
@@ -458,34 +491,39 @@ model Passkey {
  * Operator details for imprint, privacy policy and terms – edited in the platform admin panel.
  */
 model PlatformSettings {
-  id                String   @id @default("default")
-  operatorName      String?
-  legalForm         String? /// e.g. Einzelunternehmen, GmbH
-  street            String?
-  zipCity           String?
-  country           String?  @default("Österreich")
-  email             String?
-  phone             String?
-  vatId             String? /// UID-Nummer
-  companyRegister   String? /// Firmenbuchnummer und -gericht
-  businessPurpose   String? /// Unternehmensgegenstand
-  authority         String? /// Gewerbebehörde
-  chamber           String? /// Kammer / Berufsrecht
-  representative    String? /// Geschäftsführung / vertretungsbefugt
-  hostingProvider   String? /// name and location of the server provider
-  mailProvider      String?
+  id                 String    @id @default("default")
+  operatorName       String?
+  legalForm          String? /// e.g. Einzelunternehmen, GmbH
+  street             String?
+  zipCity            String?
+  country            String?   @default("Österreich")
+  email              String?
+  phone              String?
+  vatId              String? /// UID-Nummer
+  companyRegister    String? /// Firmenbuchnummer und -gericht
+  businessPurpose    String? /// Unternehmensgegenstand
+  authority          String? /// Gewerbebehörde
+  chamber            String? /// Kammer / Berufsrecht
+  representative     String? /// Geschäftsführung / vertretungsbefugt
+  hostingProvider    String? /// name and location of the server provider
+  mailProvider       String?
   // invoicing of the platform
-  taxMode           TaxMode  @default(KLEINUNTERNEHMER)
-  invoicePrefix     String   @default("RE")
-  paymentTermsDays  Int      @default(14)
-  iban              String?
-  bic               String?
-  bankName          String?
-  invoiceFooter     String?
-  contactEmail      String? /// receives contact requests
-  reminderAfterDays Int?
-  reminderMax       Int      @default(2)
-  updatedAt         DateTime @updatedAt
+  taxMode            TaxMode   @default(KLEINUNTERNEHMER)
+  invoicePrefix      String    @default("RE")
+  paymentTermsDays   Int       @default(14)
+  iban               String?
+  bic                String?
+  bankName           String?
+  invoiceFooter      String?
+  contactEmail       String? /// receives contact requests
+  reminderAfterDays  Int?
+  reminderMax        Int       @default(2)
+  /// Web Push (VAPID) key pair, generated on first use; the private key is sealed with APP_SECRET
+  vapidPublicKey     String?
+  vapidPrivateKeyEnc String?
+  /// last e-mail to the platform admins about a missing or failed backup
+  backupAlertAt      DateTime?
+  updatedAt          DateTime  @updatedAt
 }
 
 model ContactRequest {
@@ -598,14 +636,15 @@ model InvoiceCounter {
 
 /// Fee categories (Erwachsene, Jugend, Familie …): members in a category pay its amount.
 model FeeCategory {
-  id        String   @id @default(cuid())
-  clubId    String
-  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
-  name      String
-  amount    Decimal  @db.Decimal(10, 2)
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
-  members   Member[]
+  id           String                  @id @default(cuid())
+  clubId       String
+  club         Club                    @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  name         String
+  amount       Decimal                 @db.Decimal(10, 2)
+  sortOrder    Int                     @default(0)
+  createdAt    DateTime                @default(now())
+  members      Member[]
+  applications MembershipApplication[]
 
   @@unique([clubId, name])
 }
@@ -776,4 +815,164 @@ model BankEntry {
 
   @@unique([clubId, hash])
   @@index([importId])
+}
+
+/// Online membership application (Beitrittsantrag). Deleted once the board accepts or rejects it.
+model MembershipApplication {
+  id            String       @id @default(cuid())
+  clubId        String
+  club          Club         @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  firstName     String
+  lastName      String
+  email         String
+  phone         String?
+  birthday      DateTime?    @db.Date
+  street        String?
+  zip           String?
+  city          String?
+  feeCategoryId String?
+  feeCategory   FeeCategory? @relation(fields: [feeCategoryId], references: [id], onDelete: SetNull)
+  message       String?
+  sepaIban      String?
+  sepaBic       String?
+  sepaHolder    String?
+  createdAt     DateTime     @default(now())
+
+  @@index([clubId, createdAt])
+}
+
+/// Section, team or register of a club (Abteilung, Mannschaft, Register)
+model Group {
+  id          String        @id @default(cuid())
+  clubId      String
+  club        Club          @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  createdAt   DateTime      @default(now())
+  members     GroupMember[]
+  events      Event[]
+
+  @@unique([clubId, name])
+}
+
+model GroupMember {
+  groupId  String
+  group    Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  memberId String
+  member   Member  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  leader   Boolean @default(false)
+
+  @@id([groupId, memberId])
+  @@index([memberId])
+}
+
+/// Helper shift of an event (e.g. "Ausschank 18–22 Uhr, 4 Personen")
+model Shift {
+  id             String        @id @default(cuid())
+  clubId         String
+  club           Club          @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  eventId        String
+  event          Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  title          String
+  startsAt       DateTime
+  endsAt         DateTime?
+  slots          Int
+  notes          String?
+  /// reminder to the helpers the day before
+  reminderSentAt DateTime?
+  createdAt      DateTime      @default(now())
+  signups        ShiftSignup[]
+
+  @@index([clubId, startsAt])
+  @@index([eventId])
+}
+
+model ShiftSignup {
+  id        String   @id @default(cuid())
+  shiftId   String
+  shift     Shift    @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([shiftId, memberId])
+  @@index([memberId])
+}
+
+/// Award or honour of a member (Ehrennadel, Ehrenzeichen, Urkunde)
+model Honor {
+  id        String   @id @default(cuid())
+  clubId    String
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  title     String
+  awardedOn DateTime @db.Date
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([clubId, awardedOn])
+  @@index([memberId])
+}
+
+/// Financial audit of one year by the auditors (Rechnungsprüfung, § 21 VerG)
+model Audit {
+  id          String       @id @default(cuid())
+  clubId      String
+  club        Club         @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  year        Int
+  auditors    String? /// names as they appear in the report
+  result      String? /// findings in the report
+  /// the auditors recommend discharging the board (Entlastung)
+  discharge   Boolean?
+  completedAt DateTime?
+  createdAt   DateTime     @default(now())
+  checks      AuditCheck[]
+
+  @@unique([clubId, year])
+}
+
+/// One booking looked at in an audit: checked, or a question to the treasurer
+model AuditCheck {
+  id            String          @id @default(cuid())
+  auditId       String
+  audit         Audit           @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  transactionId String
+  transaction   Transaction     @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  state         AuditCheckState
+  question      String?
+  answer        String?
+  answeredAt    DateTime?
+  checkedBy     String /// name of the auditor
+  checkedAt     DateTime        @default(now())
+
+  @@unique([auditId, transactionId])
+}
+
+/// Planned income or expense of one category in one year
+model BudgetLine {
+  id       String  @id @default(cuid())
+  clubId   String
+  club     Club    @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  year     Int
+  type     TxType
+  category String
+  amount   Decimal @db.Decimal(12, 2)
+
+  @@unique([clubId, year, type, category])
+}
+
+/// Web Push subscription of one browser or installed app
+model PushSubscription {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint      String    @unique
+  p256dh        String
+  auth          String
+  userAgent     String?
+  createdAt     DateTime  @default(now())
+  lastSuccessAt DateTime?
+
+  @@index([userId])
 }

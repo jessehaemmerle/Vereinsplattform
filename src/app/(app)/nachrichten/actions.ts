@@ -13,6 +13,9 @@ import { mailBrand } from "@/lib/branding";
 import { formatEur } from "@/lib/format";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
+import { inGroups } from "@/lib/groups";
+import { after } from "next/server";
+import { pushToMembers, safePush } from "@/lib/push";
 
 export async function sendCircular(_: FormState, formData: FormData): Promise<FormState> {
   try {
@@ -27,7 +30,11 @@ export async function sendCircular(_: FormState, formData: FormData): Promise<Fo
       .safeParse({ onlyUnpaid: "false", ...formObject(formData), statuses: formData.getAll("statuses") });
     if (!parsed.success) return fromZod(parsed.error);
     const year = currentFeeYear(user.club);
-    const where: Prisma.MemberWhereInput = { clubId: user.clubId, status: { in: parsed.data.statuses } };
+    const where: Prisma.MemberWhereInput = {
+      clubId: user.clubId,
+      status: { in: parsed.data.statuses },
+      ...(await inGroups(user.club, formData.getAll("groups").map(String))),
+    };
     if (parsed.data.onlyUnpaid) Object.assign(where, { fee: { gt: 0 }, OR: [{ feePaidYear: null }, { feePaidYear: { not: year } }] });
     const members = await db.member.findMany({ where });
     if (!members.length) return { error: "Niemand entspricht der Auswahl." };
@@ -46,6 +53,21 @@ export async function sendCircular(_: FormState, formData: FormData): Promise<Fo
     );
     await db.emailLog.create({ data: { clubId: user.clubId, subject: parsed.data.subject, recipients: result.sent, failed: result.failed } });
     await logActivity({ clubId: user.clubId, userId: user.id, action: "circular_sent", detail: `${result.sent} Empfänger` });
+    // a nudge on the phone; the text itself stays in the e-mail
+    const subject = parsed.data.subject.replace(/\{\{\s*\w+\s*\}\}/g, "").trim();
+    after(() =>
+      safePush(() =>
+        pushToMembers(
+          members.map((m) => m.id),
+          {
+            title: `${user.club.name}: ${subject}`,
+            body: "Neues Rundschreiben – die Nachricht ist in deinem E-Mail-Postfach.",
+            url: "/mein-bereich",
+            tag: "circular",
+          },
+        ),
+      ),
+    );
     revalidatePath("/nachrichten");
     return result.failed
       ? {

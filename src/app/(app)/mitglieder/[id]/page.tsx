@@ -5,13 +5,17 @@ import { db } from "@/lib/db";
 import { currentFeeYear } from "@/lib/fee-year";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
-import { ageOn, formatDate, formatDateTime, formatEur } from "@/lib/format";
+import { ageOn, formatDate, formatDateTime, formatEur, toDateInput, viennaDay } from "@/lib/format";
 import { LinkButton } from "@/components/ui/button";
 import { Badge, Dl, PageHeader, Panel } from "@/components/ui/misc";
 import { ActionButton } from "@/components/ui/confirm-form";
 import { STATUS_LABELS, STATUS_TONES } from "../schema";
 import { deleteMember, inviteMember, toggleFee } from "../actions";
 import { resetUserMfa } from "../../einstellungen/actions";
+import { hasFeature } from "@/lib/features";
+import { X } from "lucide-react";
+import { addHonor, deleteHonor } from "../ehrungen-actions";
+import { HonorForm } from "./honor-form";
 
 export default async function MemberPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await staff("members:read", "MITGLIEDER");
@@ -23,6 +27,8 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
       loans: { where: { returnedAt: null }, include: { item: true } },
       user: { include: { _count: { select: { passkeys: true } } } },
       transactions: { orderBy: { date: "desc" }, take: 50 },
+      groups: { include: { group: true } },
+      honors: { orderBy: { awardedOn: "desc" } },
     },
   });
   if (!member) notFound();
@@ -72,6 +78,25 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                 ["Adresse", address || null],
                 ["Geburtstag", member.birthday ? `${formatDate(member.birthday)} (${ageOn(member.birthday)} Jahre)` : null],
                 ["Eingetreten", formatDate(member.joinedAt)],
+                ...(hasFeature(user.club, "GRUPPEN")
+                  ? ([
+                      [
+                        "Gruppen",
+                        member.groups.length ? (
+                          <span key="g" className="flex flex-wrap gap-2">
+                            {member.groups.map((g) => (
+                              <Link key={g.groupId} href={`/mitglieder/gruppen/${g.groupId}`}>
+                                <Badge tone="loden">
+                                  {g.group.name}
+                                  {g.leader ? " (Leitung)" : ""}
+                                </Badge>
+                              </Link>
+                            ))}
+                          </span>
+                        ) : null,
+                      ],
+                    ] as [string, React.ReactNode][])
+                  : []),
                 ...(member.leftAt ? ([["Ausgetreten", formatDate(member.leftAt)]] as [string, string][]) : []),
               ]}
             />
@@ -122,6 +147,33 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
               </>
             )}
           </Panel>
+          {hasFeature(user.club, "EHRUNGEN") && (
+            <Panel title="Ehrungen">
+              {member.honors.length === 0 ? (
+                <p className="text-muted mb-4 text-sm">Noch keine Ehrungen eingetragen.</p>
+              ) : (
+                <ul className="divide-line mb-4 divide-y text-sm" data-testid="member-honors">
+                  {member.honors.map((h) => (
+                    <li key={h.id} className="flex items-start justify-between gap-3 py-2">
+                      <span>
+                        <span className="font-medium">{h.title}</span>
+                        <span className="text-muted block">
+                          {formatDate(h.awardedOn)}
+                          {h.note ? ` · ${h.note}` : ""}
+                        </span>
+                      </span>
+                      {canWrite && (
+                        <ActionButton action={deleteHonor} fields={{ id: h.id }} variant="ghost" confirm={`Ehrung „${h.title}“ entfernen?`}>
+                          <X className="size-3.5" aria-label={`${h.title} entfernen`} />
+                        </ActionButton>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canWrite && <HonorForm action={addHonor.bind(null, member.id)} today={toDateInput(viennaDay())} />}
+            </Panel>
+          )}
           {member.loans.length > 0 && (
             <Panel title="Ausgeliehen">
               <ul className="divide-line divide-y text-sm" data-testid="member-loans">

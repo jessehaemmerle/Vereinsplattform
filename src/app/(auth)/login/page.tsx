@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser, homeFor } from "@/lib/auth";
 import { getTenant } from "@/lib/tenant";
+import { hasFeature } from "@/lib/features";
 import { ActionForm, Input, SubmitButton } from "@/components/ui/form";
 import { login } from "../actions";
 
@@ -38,6 +39,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Du bist Mitglied, hast aber noch keinen Zugang?{" "}
             <Link href="/registrieren" className="text-loden underline-offset-4 hover:underline">
               Zugang anfordern
+            </Link>
+          </p>
+        )}
+        {isClub && hasFeature(tenant.club, "BEITRITT") && (
+          <p className="text-muted">
+            Noch nicht dabei?{" "}
+            <Link href="/beitreten" className="text-loden underline-offset-4 hover:underline">
+              Mitglied werden
             </Link>
           </p>
         )}

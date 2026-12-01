@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { staff } from "@/lib/guard";
 import { toDateTimeInput } from "@/lib/format";
+import { groupOptions } from "@/lib/groups";
 import { PageHeader } from "@/components/ui/misc";
 import { ActionButton } from "@/components/ui/confirm-form";
 import { EventForm } from "../event-form";
@@ -41,7 +42,9 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           cost: event.cost ? event.cost.toFixed(2).replace(".", ",") : "",
           public: event.public,
           rsvp: event.rsvp,
+          groupId: event.groupId,
         }}
+        groups={await groupOptions(user.club)}
       />
     </>
   );

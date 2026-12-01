@@ -8,6 +8,7 @@ import { guarded, writer } from "@/lib/guard";
 import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
+import { auditClosed } from "@/lib/audit";
 
 const txSchema = z.object({
   type: z.enum(["EINNAHME", "AUSGABE"]),
@@ -32,8 +33,12 @@ export async function saveTransaction(id: string | null, _: FormState, formData:
       if (!existing) return { error: "Buchung nicht gefunden." };
       if (existing.eventId) return { error: "Diese Buchung gehört zu einem Termin. Ändere die Kosten direkt beim Termin." };
       if (existing.feeYear) return { error: "Das ist eine automatische Beitragsbuchung. Nimm die Zahlung beim Mitglied zurück und buche sie neu." };
+      const closed = await auditClosed(user.clubId, existing.date, data.date);
+      if (closed) return { error: closed };
       await db.transaction.update({ where: { id }, data });
     } else {
+      const closed = await auditClosed(user.clubId, data.date);
+      if (closed) return { error: closed };
       await db.transaction.create({ data: { ...data, clubId: user.clubId } });
     }
     await logActivity({
@@ -58,6 +63,11 @@ export async function deleteTransaction(formData: FormData) {
     if (!tx) return;
     if (tx.eventId) {
       await flash("Diese Buchung gehört zu einem Termin. Entferne die Kosten direkt beim Termin.", "error");
+      return;
+    }
+    const closed = await auditClosed(user.clubId, tx.date);
+    if (closed) {
+      await flash(closed, "error");
       return;
     }
     await db.transaction.delete({ where: { id } });

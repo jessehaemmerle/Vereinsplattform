@@ -1,5 +1,8 @@
 "use server";
 
+import { visibleEventsFor } from "@/lib/groups";
+import { signUp } from "@/lib/shifts";
+import { flash } from "@/lib/flash";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -39,7 +42,9 @@ export async function respondToEvent(formData: FormData) {
   const comment = zf.optText(200).safeParse(formData.get("comment") ?? "");
   if (!status.success || !comment.success) return;
   const eventId = String(formData.get("eventId"));
-  const event = await db.event.findFirst({ where: { id: eventId, clubId: user.clubId, public: true, rsvp: true, startsAt: { gt: new Date() } } });
+  const event = await db.event.findFirst({
+    where: { id: eventId, clubId: user.clubId, public: true, rsvp: true, startsAt: { gt: new Date() }, ...visibleEventsFor(user.club, user.member.id) },
+  });
   if (!event) return;
   const memberId = user.member.id;
   await db.eventResponse.upsert({
@@ -93,5 +98,37 @@ export async function revokeMandate() {
     data: { sepaIban: null, sepaBic: null, sepaHolder: null, sepaMandateRef: null, sepaMandateDate: null, sepaMandateOnline: false },
   });
   await logActivity({ clubId: user.clubId, userId: user.id, action: "mandate_revoked", detail: `${user.member.firstName} ${user.member.lastName}` });
+  revalidatePath("/mein-bereich");
+}
+
+/** The member signs up for (or leaves) a helper shift of an event they can see. */
+export async function toggleShift(formData: FormData) {
+  const user = await requireClubUser();
+  if (!user.member || !user.club.features.includes("DIENSTPLAENE") || !user.club.modules.includes("EVENTS")) return;
+  await assertLicensed(user.clubId);
+  const shift = await db.shift.findFirst({
+    where: {
+      id: String(formData.get("shiftId")),
+      clubId: user.clubId,
+      startsAt: { gt: new Date() },
+      event: { public: true, ...visibleEventsFor(user.club, user.member.id) },
+    },
+    include: { event: true },
+  });
+  if (!shift) return;
+  const memberId = user.member.id;
+  const existing = await db.shiftSignup.findUnique({ where: { shiftId_memberId: { shiftId: shift.id, memberId } } });
+  if (existing) {
+    await db.shiftSignup.delete({ where: { id: existing.id } });
+    await logActivity({ clubId: user.clubId, userId: user.id, action: "shift_left", detail: `${shift.event.title}: ${shift.title}` });
+    await flash(`Du bist aus „${shift.title}“ ausgetragen.`);
+  } else {
+    const error = await signUp(shift.id, memberId);
+    if (error) await flash(error, "error");
+    else {
+      await logActivity({ clubId: user.clubId, userId: user.id, action: "shift_joined", detail: `${shift.event.title}: ${shift.title}` });
+      await flash(`Danke! Du bist für „${shift.title}“ eingetragen. Am Vortag bekommst du eine Erinnerung.`);
+    }
+  }
   revalidatePath("/mein-bereich");
 }

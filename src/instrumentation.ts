@@ -28,4 +28,23 @@ export async function register() {
     setTimeout(run, 90_000).unref();
     setInterval(run, 6 * 3_600_000).unref();
   }
+
+  // Day-before reminders for helper shifts: hourly, so a shift starting tomorrow evening is not reminded at dawn today.
+  if (process.env.SHIFT_REMINDERS !== "off") {
+    const { sendShiftReminders } = await import("@/lib/shifts");
+    const run = () =>
+      sendShiftReminders()
+        .then((n) => n && console.info(`[reminders] ${n} Dienst-Erinnerungen versendet`))
+        .catch((e) => console.error("[reminders] Dienst-Erinnerungen fehlgeschlagen", e));
+    setTimeout(run, 120_000).unref();
+    setInterval(run, 3_600_000).unref();
+  }
+
+  // Missing or failed backups: e-mail to the platform admins (at most once a day).
+  if (process.env.BACKUP_STATUS_FILE) {
+    const { checkBackups } = await import("@/lib/backup-status");
+    const run = () => checkBackups().catch((e) => console.error("[backup] Prüfung fehlgeschlagen", e));
+    setTimeout(run, 150_000).unref();
+    setInterval(run, 3 * 3_600_000).unref();
+  }
 }

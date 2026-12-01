@@ -15,11 +15,16 @@ export function MemberForm({
   member,
   cancelHref,
   categories = [],
+  groups = [],
+  memberGroups = [],
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   member?: MemberData;
   cancelHref: string;
   categories?: { id: string; name: string; amount: string }[];
+  /** offered when the club uses groups */
+  groups?: { id: string; name: string }[];
+  memberGroups?: string[];
 }) {
   const [categoryId, setCategoryId] = useState(member?.feeCategoryId ?? "");
   const category = categories.find((c) => c.id === categoryId);
@@ -80,6 +85,20 @@ export function MemberForm({
             />
           )}
         </FormGrid>
+        {groups.length > 0 && (
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium">Gruppen</legend>
+            <input type="hidden" name="groupsShown" value="1" />
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              {groups.map((g) => (
+                <label key={g.id} className="flex items-center gap-2 text-[15px]">
+                  <input type="checkbox" name="groups" value={g.id} defaultChecked={memberGroups.includes(g.id)} className="size-4 accent-[var(--loden)]" />
+                  {g.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <Textarea label="Interne Notiz" name="notes" defaultValue={member?.notes ?? ""} rows={3} hint="Nur für den Vorstand sichtbar" />
       </fieldset>
       <fieldset className="border-line space-y-5 border-t pt-5">

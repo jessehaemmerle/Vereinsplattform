@@ -105,3 +105,8 @@ export function formatBytes(bytes: number) {
 export function isoDateFile(value: Date) {
   return value.toISOString().slice(0, 10);
 }
+
+/** The moment a number of days from now (or from another moment). */
+export function daysFromNow(days: number, from = new Date()) {
+  return new Date(from.getTime() + days * 86_400_000);
+}

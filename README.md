@@ -11,10 +11,14 @@ Mandantenfähige Vereinsverwaltung: Mitglieder, Beiträge, Kassabuch, Termine, D
 | **Mitglieder** | Anlegen, bearbeiten, Status (aktiv, passiv, Ehrenmitglied, ausgetreten), Suche und Filter, CSV-Import (Strichpunkt oder Komma, deutsche Datums- und Betragsformate) und CSV-Export, Geburtstagsliste |
 | **Beiträge** | Jahresbeitrag pro Mitglied oder über **Beitragskategorien** (Erwachsene, Jugend, Familie …; Betrag ändern = alle Mitglieder der Kategorie zahlen den neuen), „bezahlt“ bucht automatisch eine Einnahme, Zurücknehmen entfernt sie wieder; Filter „Beitrag offen“; Beitragsjahr vorzeitig beginnen |
 | **Finanzen** | Kassabuch mit Einnahmen und Ausgaben, Kategorien, Jahresübertrag (Endbestand → Anfangsbestand des Folgejahres), CSV-Export, PDF-Berichte: Jahresabschluss, Buchungsjournal mit laufendem Stand, Summen nach Kategorie, Jahressalden |
+| **Budget** | Plan je Kategorie und Jahr, laufender Vergleich mit dem Kassabuch (Abweichung, Verbrauch im Verhältnis zum Jahr), Übernahme aus Vorjahres-Budget oder -Ergebnis, PDF für die Generalversammlung |
+| **Rechnungsprüfung** | Eigene Rolle für die Rechnungsprüfer (§ 21 VerG): Buchungen abhaken, Rückfragen an den Kassier, Prüfbericht als PDF mit Empfehlung zur Entlastung; das geprüfte Jahr ist danach für Änderungen gesperrt |
 | **SEPA-Lastschrift** | Mandate (auf Papier erfasst oder online im Mitgliederbereich), Lastschriftlauf als pain.008.001.08-Datei für die Bank mit Erst-/Folgelastschrift, Vorab-Information per E-Mail, Verbuchen nach dem Einzug, Rücklastschrift |
 | **Kontoauszug-Import** | camt.053 (XML) oder CSV aus George, ELBA & Co.; erkennt Zahlungen zu Rechnungen (Rechnungsnummer + Betrag) und Beiträgen (IBAN oder Name + Betrag), übernimmt sie per Klick, bereits importierte Zeilen werden übersprungen |
 | **Termine** | Termine mit Ort und Kosten (Kosten werden als Ausgabe gebucht und synchron gehalten), Einladung per E-Mail an Mitgliedergruppen, **Zu- und Absagen** im Mitgliederbereich, Anwesenheit erfassen und Jahresstatistik, **iCal-Abo** mit Ein-Klick-Abo (webcal) für Google/Outlook/Apple |
 | **Versammlungen** | Generalversammlung und Sitzungen: Tagesordnung, Einladung per E-Mail mit Fristprüfung laut Statuten, Protokoll (auch als PDF), Beschlüsse mit Stimmen, durchsuchbare Beschlusssammlung |
+| **Zusatzfunktionen** | Vom Verein selbst einschaltbar: **Online-Beitritt** (öffentliches Formular mit optionalem SEPA-Mandat, Annahme mit einem Klick), **Gruppen** (Abteilungen, Register, Mannschaften mit Gruppenterminen und Rundschreiben je Gruppe), **Helfer- und Dienstpläne** (Schichten zum Selbsteintragen, Erinnerung am Vortag), **Jubiläen und Ehrungen** (runde Geburtstage, Mitgliedsjubiläen, verliehene Ehrungen) |
+| **App und Push** | Installierbar als App (Web-App-Manifest und Symbol je Verein), Push-Benachrichtigungen bei neuen Terminen, Rundschreiben und vor Helferdiensten |
 | **Inventar** | Instrumente, Trachten, Dressen, Schlüssel; Verleih mit Rückgabedatum und Verlauf, Anzeige beim Mitglied und im Mitgliederbereich, Hinweis beim Austritt |
 | **Notizen** | Vorstandsnotizen, anheftbar |
 | **Dokumente** | Upload bis 20 MB, optional für Mitglieder freigeben |
@@ -31,6 +35,7 @@ Mandantenfähige Vereinsverwaltung: Mitglieder, Beiträge, Kassabuch, Termine, D
 | Kassier | Finanzen, Beiträge, Beitragskategorien, Lastschriften und Kontoauszüge bearbeiten, alles andere ansehen |
 | Schriftführer | Mitglieder, Inventar, Termine und Anwesenheit, Notizen, Versammlungen, Dokumente, Nachrichten bearbeiten; Finanzen ansehen |
 | Vorstand | alles ansehen, nichts ändern |
+| Rechnungsprüfer | Finanzen, Rechnungen, Mitglieder, Protokolle und Dokumente ansehen; Rechnungsprüfung durchführen (nur diese Rolle, nicht einmal der Vereins-Admin) |
 | Mitglied | nur der eigene Mitgliederbereich |
 
 Ohne gültige Lizenz ist ein Verein schreibgeschützt; Limits der Lizenz werden beim Anlegen und Importieren geprüft.
@@ -140,15 +145,12 @@ docker compose up -d --build
   ```
   Auf größeren Maschinen geht es mit mehr Workern schneller: `docker compose build --build-arg BUILD_WORKERS=3`.
 - Der App-Container hat keinen eigenen offenen Port. Er ist nur über Caddy erreichbar, das den `Host`/`X-Forwarded-Host` setzt, aus dem die App den Verein bestimmt. Den Port 3000 deshalb nie direkt veröffentlichen.
-- Daten liegen in den Volumes `db_data` (PostgreSQL) und `uploads` (Dokumente, Logos, Bilder). Beide sichern.
+- Daten liegen in den Volumes `db_data` (PostgreSQL) und `uploads` (Dokumente, Logos, Bilder). Der Dienst `backup` sichert beide jede Nacht, prüft die Wiederherstellung und meldet Probleme per E-Mail an die Plattform-Admins.
 - E-Mails ohne echten Mailserver testen: `docker compose --profile mailtest up -d` mit `SMTP_HOST=mailpit` und `SMTP_PORT=1025`; das Postfach liegt unter http://localhost:8025.
 
-Backup-Beispiel:
+**Datensicherung:** läuft automatisch, siehe [docs/datensicherung.md](docs/datensicherung.md). Wichtig ist eine Kopie an einem zweiten Ort (`BACKUP_RCLONE_REMOTE`), denn eine Sicherung auf demselben Server übersteht dessen Ausfall nicht. Sofort sichern: `docker compose exec backup sh /scripts/backup.sh now`.
 
-```bash
-docker compose exec db pg_dump -U verein verein > backup.sql
-docker run --rm -v vereinsplattform_uploads:/data -v "$PWD":/backup alpine tar czf /backup/uploads.tgz -C /data .
-```
+**Push-Benachrichtigungen** brauchen keine Einrichtung: Das Schlüsselpaar (VAPID) entsteht beim ersten Gebrauch und liegt verschlüsselt mit `APP_SECRET` in der Datenbank. Wer es selbst vorgeben will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY`. Hintergrundjobs lassen sich mit `INVOICE_REMINDERS=off`, `LICENSE_REMINDERS=off` und `SHIFT_REMINDERS=off` abschalten.
 
 ### Erste Schritte
 

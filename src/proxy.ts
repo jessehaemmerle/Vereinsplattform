@@ -49,6 +49,9 @@ function csp(nonce: string) {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self'",
+    // the club app's service worker (push notifications); 'strict-dynamic' would otherwise block it
+    "worker-src 'self'",
+    "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     `form-action 'self' ${ownHosts}`,

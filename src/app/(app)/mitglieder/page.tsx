@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { MemberStatus, Prisma } from "@prisma/client";
-import { Download, Plus, Tags, Upload } from "lucide-react";
+import { Award, Download, Inbox, Plus, Tags, Upload, UsersRound } from "lucide-react";
 import { db } from "@/lib/db";
 import { currentFeeYear } from "@/lib/fee-year";
 import { staff } from "@/lib/guard";
@@ -12,6 +12,8 @@ import { ActionButton } from "@/components/ui/confirm-form";
 import { STATUS_LABELS, STATUS_TONES } from "./schema";
 import { FeeYearPanel } from "@/components/members/fee-year-panel";
 import { toggleFee } from "./actions";
+import { hasFeature } from "@/lib/features";
+import { groupOptions, inGroups } from "@/lib/groups";
 
 export const metadata = { title: "Mitglieder" };
 
@@ -24,9 +26,10 @@ const FILTERS: { value: string; label: string }[] = [
   { value: "offen", label: "Beitrag offen" },
 ];
 
-export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
+export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; gruppe?: string }> }) {
   const user = await staff("members:read", "MITGLIEDER");
-  const { q = "", status = "" } = await searchParams;
+  const { q = "", status = "", gruppe = "" } = await searchParams;
+  const groups = await groupOptions(user.club);
   const year = currentFeeYear(user.club);
 
   const where: Prisma.MemberWhereInput = { clubId: user.clubId };
@@ -47,13 +50,15 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
     ];
   }
 
-  const [members, total] = await Promise.all([
+  if (gruppe) Object.assign(where, await inGroups(user.club, [gruppe]));
+  const [members, total, applications] = await Promise.all([
     db.member.findMany({ where, orderBy: [{ lastName: "asc" }, { firstName: "asc" }], take: 500 }),
     db.member.count({ where: { clubId: user.clubId } }),
+    hasFeature(user.club, "BEITRITT") ? db.membershipApplication.count({ where: { clubId: user.clubId } }) : 0,
   ]);
   const canWrite = can(user.role, "members:write");
   const canFees = can(user.role, "fees:write");
-  const back = `/mitglieder?${new URLSearchParams({ q, status }).toString()}`;
+  const back = `/mitglieder?${new URLSearchParams({ q, status, gruppe }).toString()}`;
 
   return (
     <>
@@ -62,6 +67,21 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         description={`${total} Mitglieder insgesamt. Beitragsstatus bezieht sich auf ${year}.`}
         actions={
           <>
+            {hasFeature(user.club, "BEITRITT") && (
+              <LinkButton href="/mitglieder/antraege" variant={applications ? "primary" : "secondary"}>
+                <Inbox className="size-4" /> Anträge{applications ? ` (${applications})` : ""}
+              </LinkButton>
+            )}
+            {hasFeature(user.club, "GRUPPEN") && (
+              <LinkButton href="/mitglieder/gruppen" variant="secondary">
+                <UsersRound className="size-4" /> Gruppen
+              </LinkButton>
+            )}
+            {hasFeature(user.club, "EHRUNGEN") && (
+              <LinkButton href="/mitglieder/jubilaeen" variant="secondary">
+                <Award className="size-4" /> Jubiläen
+              </LinkButton>
+            )}
             <LinkButton href="/mitglieder/beitragskategorien" variant="secondary">
               <Tags className="size-4" /> Beitragskategorien
             </LinkButton>
@@ -99,6 +119,16 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
             </option>
           ))}
         </select>
+        {groups.length > 0 && (
+          <select name="gruppe" defaultValue={gruppe} aria-label="Gruppe" className="border-line bg-surface h-10 rounded-md border px-3">
+            <option value="">Alle Gruppen</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        )}
         <button className={buttonClass("secondary")}>Anzeigen</button>
       </form>
 
