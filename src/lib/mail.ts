@@ -39,8 +39,84 @@ export function smtpConfigHint(port = Number(process.env.SMTP_PORT), secure = pr
   return "";
 }
 
+/**
+ * Lettermint's HTTPS API instead of SMTP: for servers whose hoster blocks outgoing mail ports (25/465/587).
+ * Active as soon as LETTERMINT_API_TOKEN (project token) is set; SMTP_* are then ignored.
+ */
+const lettermintToken = () => process.env.LETTERMINT_API_TOKEN?.trim() || null;
+const lettermintUrl = () => (process.env.LETTERMINT_API_URL ?? "https://api.lettermint.co/v1").replace(/\/$/, "");
+
+/** Error of the Lettermint API, with the HTTP status for a plain-language explanation. */
+export class MailApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "MailApiError";
+  }
+}
+
+async function lettermint(path: string, init: RequestInit) {
+  let res: Response;
+  try {
+    res = await fetch(`${lettermintUrl()}${path}`, {
+      ...init,
+      headers: { "x-lettermint-token": lettermintToken() ?? "", accept: "application/json", ...init.headers },
+      signal: AbortSignal.timeout(timeoutMs() * 2),
+    });
+  } catch (error) {
+    const timedOut = (error as Error).name === "TimeoutError" || (error as Error).name === "AbortError";
+    throw new MailApiError(0, timedOut ? "ETIMEDOUT" : `Lettermint nicht erreichbar: ${(error as Error).message}`);
+  }
+  if (res.ok) return res;
+  const body = await res.text();
+  let message = body.slice(0, 300);
+  try {
+    const json = JSON.parse(body) as { message?: string; error?: { message?: string }; errors?: Record<string, string[]> };
+    const details = json.errors ? Object.values(json.errors).flat().join(" ") : "";
+    message = [json.error?.message ?? json.message, details].filter(Boolean).join(" ");
+  } catch {
+    // not JSON: keep the text
+  }
+  throw new MailApiError(res.status, message || `HTTP ${res.status}`);
+}
+
+async function sendViaLettermint(message: {
+  from: string;
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  replyTo?: string;
+  attachments?: Mail["attachments"];
+}) {
+  await lettermint("/send", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      from: message.from,
+      to: [message.to],
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+      ...(message.replyTo ? { reply_to: [message.replyTo] } : {}),
+      ...(process.env.LETTERMINT_ROUTE ? { route: process.env.LETTERMINT_ROUTE } : {}),
+      ...(message.attachments?.length
+        ? {
+            attachments: message.attachments.map((a) => ({
+              filename: a.filename,
+              content: a.content.toString("base64"),
+              ...(a.contentType ? { content_type: a.contentType } : {}),
+            })),
+          }
+        : {}),
+    }),
+  });
+}
+
 export function mailConfigured() {
-  return !!process.env.SMTP_HOST;
+  return !!lettermintToken() || !!process.env.SMTP_HOST;
 }
 
 /** Per-club look of outgoing mail (white label). */
@@ -59,7 +135,7 @@ const PLATFORM_NAME = platformName();
 
 /** From header: the club's sender name with the platform's verified address (keeps SPF/DKIM intact). */
 export function fromHeader(brand?: MailBrand | null) {
-  const configured = process.env.SMTP_FROM ?? `${PLATFORM_NAME} <noreply@localhost>`;
+  const configured = process.env.MAIL_FROM ?? process.env.SMTP_FROM ?? `${PLATFORM_NAME} <noreply@localhost>`;
   if (!brand) return configured;
   const address = configured.match(/<([^>]+)>/)?.[1] ?? configured.trim();
   const name = brand.senderName.replace(/["\\\r\n<>]/g, "").slice(0, 80);
@@ -73,7 +149,7 @@ export async function sendMail(mail: Mail) {
     console.warn(`[mail] SMTP nicht konfiguriert – E-Mail an ${mail.to} nicht gesendet: ${mail.subject}${body}`);
     return;
   }
-  await getTransporter().sendMail({
+  const message = {
     from: fromHeader(mail.brand),
     to: mail.to,
     subject: mail.subject,
@@ -81,7 +157,9 @@ export async function sendMail(mail: Mail) {
     html: renderHtml(mail.text, mail.brand),
     replyTo: mail.replyTo ?? mail.brand?.replyTo ?? undefined,
     attachments: mail.attachments,
-  });
+  };
+  if (lettermintToken()) await sendViaLettermint(message);
+  else await getTransporter().sendMail(message);
 }
 
 /**
@@ -100,6 +178,16 @@ export async function trySendMail(mail: Mail): Promise<boolean> {
 
 /** Plain-language reason for a mail server error (shown to platform admins when testing the setup). */
 export function describeMailError(error: unknown) {
+  if (error instanceof MailApiError) {
+    if (error.status === 0 && error.message === "ETIMEDOUT") return "Keine Antwort von Lettermint – ist ausgehendes HTTPS (Port 443) erlaubt?";
+    if (error.status === 0) return error.message;
+    if (error.status === 401) return "Lettermint lehnt den API-Token ab – LETTERMINT_API_TOKEN prüfen (Projekt-Token aus den Projekteinstellungen).";
+    if (error.status === 403) return `Lettermint verweigert den Versand: ${error.message}`;
+    if (error.status === 422)
+      return `Lettermint lehnt die E-Mail ab: ${error.message} Ist die Absenderadresse (MAIL_FROM/SMTP_FROM) in Lettermint als Domain bestätigt?`;
+    if (error.status === 429) return "Lettermint meldet zu viele E-Mails auf einmal – später erneut versuchen.";
+    return `Lettermint-Fehler ${error.status}: ${error.message}`;
+  }
   const e = error as { code?: string; responseCode?: number; message?: string };
   // nodemailer often wraps the network error as ESOCKET and keeps the original code only in the message
   const has = (code: string) => e.code === code || (e.message ?? "").includes(code);
@@ -115,7 +203,16 @@ export function describeMailError(error: unknown) {
 }
 
 export async function verifyMailSetup() {
-  if (!mailConfigured()) return { ok: false, message: "SMTP_HOST ist nicht gesetzt – E-Mails werden nur ins Server-Log geschrieben." };
+  if (!mailConfigured())
+    return { ok: false, message: "Weder LETTERMINT_API_TOKEN noch SMTP_HOST ist gesetzt – E-Mails werden nur ins Server-Log geschrieben." };
+  if (lettermintToken()) {
+    try {
+      await lettermint("/ping", { method: "GET" });
+      return { ok: true, message: "Verbindung zu Lettermint funktioniert." };
+    } catch (error) {
+      return { ok: false, message: describeMailError(error) };
+    }
+  }
   try {
     await getTransporter().verify();
     return { ok: true, message: "Verbindung zum Mailserver funktioniert." };

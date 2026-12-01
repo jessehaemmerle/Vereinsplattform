@@ -92,3 +92,82 @@ describe("smtpConfigHint", async () => {
     expect(smtpConfigHint(465, true)).toBe("");
   });
 });
+
+describe("Lettermint API (for hosters that block SMTP ports)", () => {
+  type Seen = { method?: string; url?: string; token?: string; body?: Record<string, unknown> };
+
+  /** A stand-in for api.lettermint.co that records the request and answers with the given status. */
+  async function fakeApi(status: number, answer: object | string) {
+    const http = await import("node:http");
+    const seen: Seen = {};
+    const srv = http.createServer((req, res) => {
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      req.on("end", () => {
+        Object.assign(seen, { method: req.method, url: req.url, token: req.headers["x-lettermint-token"], body: raw ? JSON.parse(raw) : undefined });
+        res.writeHead(status, { "content-type": typeof answer === "string" ? "text/html" : "application/json" });
+        res.end(typeof answer === "string" ? answer : JSON.stringify(answer));
+      });
+    });
+    await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", resolve));
+    const port = (srv.address() as import("node:net").AddressInfo).port;
+    vi.resetModules();
+    Object.assign(process.env, {
+      LETTERMINT_API_TOKEN: "test-token",
+      LETTERMINT_API_URL: `http://127.0.0.1:${port}/v1`,
+      MAIL_FROM: "Vereinsplattform <noreply@plattform.at>",
+      SMTP_HOST: "smtp.should-not-be-used.invalid",
+    });
+    return { srv, seen, mail: await import("./mail") };
+  }
+
+  afterEach(() => {
+    for (const key of ["LETTERMINT_API_TOKEN", "LETTERMINT_API_URL", "MAIL_FROM", "SMTP_HOST"]) delete process.env[key];
+  });
+
+  it("sends through the API with the club's sender name, reply-to and attachments", async () => {
+    const { srv, seen, mail } = await fakeApi(202, { message_id: "m1", status: "pending" });
+    await mail.sendMail({
+      to: "anna@example.org",
+      subject: "Rechnung RE-2026-0001",
+      text: "Hallo Anna",
+      replyTo: "kassier@verein.at",
+      brand: { name: "SV Tal", senderName: "SV Tal", color: "#123456", logoUrl: null, footer: "Talweg 1", replyTo: null },
+      attachments: [{ filename: "rechnung.pdf", content: Buffer.from("%PDF-1.7"), contentType: "application/pdf" }],
+    });
+    srv.close();
+    expect(seen.method).toBe("POST");
+    expect(seen.url).toBe("/v1/send");
+    expect(seen.token).toBe("test-token");
+    expect(seen.body).toMatchObject({
+      from: '"SV Tal" <noreply@plattform.at>',
+      to: ["anna@example.org"],
+      subject: "Rechnung RE-2026-0001",
+      reply_to: ["kassier@verein.at"],
+      attachments: [{ filename: "rechnung.pdf", content: Buffer.from("%PDF-1.7").toString("base64"), content_type: "application/pdf" }],
+    });
+    expect(seen.body?.text).toContain("Talweg 1");
+    expect(seen.body?.html).toContain("Hallo Anna");
+  });
+
+  it("checks the token with /ping", async () => {
+    const { srv, seen, mail } = await fakeApi(200, "pong");
+    const result = await mail.verifyMailSetup();
+    srv.close();
+    expect(seen.url).toBe("/v1/ping");
+    expect(result).toEqual({ ok: true, message: "Verbindung zu Lettermint funktioniert." });
+  });
+
+  it("explains a wrong token and an unverified sender in plain words", async () => {
+    const bad = await fakeApi(401, { message: "The project API token is missing or invalid." });
+    const result = await bad.mail.verifyMailSetup();
+    bad.srv.close();
+    expect(result.message).toContain("LETTERMINT_API_TOKEN prüfen");
+
+    const rejected = await fakeApi(422, { message: "The given data was invalid.", errors: { from: ["The sender domain is not verified."] } });
+    const error = await rejected.mail.sendMail({ to: "a@example.org", subject: "x", text: "Hallo" }).catch((e) => e);
+    rejected.srv.close();
+    expect(rejected.mail.describeMailError(error)).toContain("The sender domain is not verified.");
+    expect(rejected.mail.describeMailError(error)).toContain("Absenderadresse");
+  });
+});

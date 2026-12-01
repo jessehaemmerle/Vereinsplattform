@@ -150,6 +150,8 @@ docker compose up -d --build
 
 **Datensicherung:** läuft automatisch, siehe [docs/datensicherung.md](docs/datensicherung.md). Wichtig ist eine Kopie an einem zweiten Ort (`BACKUP_RCLONE_REMOTE`), denn eine Sicherung auf demselben Server übersteht dessen Ausfall nicht. Sofort sichern: `docker compose exec backup sh /scripts/backup.sh now`.
 
+**E-Mail ohne SMTP:** Sperrt der Hoster ausgehend die Mailports (25/465/587), geht der Versand auch über die HTTPS-Schnittstelle von [Lettermint](https://lettermint.co): `LETTERMINT_API_TOKEN` (Projekt-Token) und `MAIL_FROM` mit einer in Lettermint bestätigten Domain setzen, dann `docker compose up -d`. Prüfen unter *Plattform-Verwaltung → Rechtliches → Test-E-Mail*.
+
 **Push-Benachrichtigungen** brauchen keine Einrichtung: Das Schlüsselpaar (VAPID) entsteht beim ersten Gebrauch und liegt verschlüsselt mit `APP_SECRET` in der Datenbank. Wer es selbst vorgeben will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY`. Hintergrundjobs lassen sich mit `INVOICE_REMINDERS=off`, `LICENSE_REMINDERS=off` und `SHIFT_REMINDERS=off` abschalten.
 
 ### Erste Schritte
