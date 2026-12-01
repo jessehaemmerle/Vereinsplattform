@@ -251,11 +251,13 @@ test("App: Manifest, Symbol, Service Worker und Schalter für Benachrichtigungen
 
   await context.grantPermissions(["notifications"]);
   await login(page, CLUB, "mitglied@demo.at");
-  // headless shells without the Push API get the explanation instead of the button
-  const supported = await page.evaluate(() => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
+  // the panel always ends in a usable state: the button where the browser can do push (the full Chromium),
+  // the explanation where it cannot (headless shells without a push service) – never "checking" forever
   const toggle = page.getByTestId("push-toggle");
-  if (supported) await expect(toggle.getByRole("button", { name: "Benachrichtigungen einschalten" })).toBeVisible();
-  else await expect(toggle).toContainText("Dieser Browser unterstützt keine Benachrichtigungen.");
+  await expect(toggle).not.toContainText("Wird geprüft", { timeout: 10_000 });
+  await expect(
+    toggle.getByRole("button", { name: "Benachrichtigungen einschalten" }).or(toggle.getByText("Dieser Browser unterstützt keine Benachrichtigungen.")),
+  ).toBeVisible();
 });
 
 test("Plattform-Verwaltung zeigt den Stand der Datensicherung", async ({ page }) => {

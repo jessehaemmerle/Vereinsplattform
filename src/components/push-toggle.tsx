@@ -37,8 +37,13 @@ export function PushToggle() {
         return;
       }
       if (Notification.permission === "denied") return setState("denied");
-      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
-      const sub = await reg.pushManager.getSubscription();
+      // some browsers (and headless ones) never answer: then push is not usable here, rather than "checking" forever
+      const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000));
+      const check = (async () => {
+        const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+        return reg.pushManager.getSubscription();
+      })();
+      const sub = await Promise.race([check, timeout]);
       setState(sub ? "on" : "off");
     })().catch(() => setState("unsupported"));
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);
