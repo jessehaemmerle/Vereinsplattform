@@ -18,7 +18,7 @@ import { CalendarSubscribe } from "@/components/calendar-subscribe";
 import { visibleEventsFor } from "@/lib/groups";
 import { shiftTime } from "@/lib/shifts";
 import { hasFeature } from "@/lib/features";
-import { toggleShift } from "./actions";
+import { renewOwnCalendarLink, toggleShift } from "./actions";
 import { PushToggle } from "@/components/push-toggle";
 
 export const metadata = { title: "Mein Bereich" };
@@ -123,6 +123,15 @@ export default async function MemberAreaPage() {
             <p className="mt-5 mb-2 text-sm font-medium">In deinen Kalender übernehmen</p>
             <CalendarSubscribe url={clubUrl(club.slug, `/api/kalender/${member.calendarToken}.ics`)} />
             <p className="text-muted mt-2 text-xs">Das ist dein persönlicher Link. Bitte gib ihn nicht weiter.</p>
+            <div className="mt-1">
+              <ActionButton
+                action={renewOwnCalendarLink}
+                variant="ghost"
+                confirm="Neuen Link erstellen? Dein bisheriges Kalender-Abo funktioniert dann nicht mehr."
+              >
+                Neuen Link erstellen
+              </ActionButton>
+            </div>
           </Panel>
         )}
         {withShifts && shifts.length > 0 && (

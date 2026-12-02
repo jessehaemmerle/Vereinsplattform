@@ -132,6 +132,50 @@ test("Rücklastschrift eines Einzugs, dessen Beitrag schon anders bezahlt war: B
   ]);
 });
 
+test("Rücklastschrift, deren Buchung inzwischen gelöscht wurde: keine Gegenbuchung, keine andere Zahlung betroffen", async ({ page }) => {
+  await reset();
+  await login(page, CLUB, "kassier@demo.at");
+  await page.goto(`${CLUB}/finanzen/lastschrift`);
+  await page.getByLabel("Mitglieder vorab per E-Mail informieren").uncheck();
+  await page.getByRole("button", { name: /Lastschrift erstellen/ }).click();
+  await expect(page.getByText(/Lastschrift mit 2 Einzügen/)).toBeVisible();
+  const bauer = await db.member.findFirstOrThrow({ where: { clubId, lastName: "Bauer" } });
+  const cash = await db.transaction.create({
+    data: {
+      clubId,
+      memberId: bauer.id,
+      type: "EINNAHME",
+      category: "Mitgliedsbeitrag",
+      amount: 25,
+      date: new Date(),
+      feeYear: year,
+      description: "bar bezahlt",
+    },
+  });
+  await db.member.update({ where: { id: bauer.id }, data: { feePaidYear: year } });
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Als eingezogen verbuchen" }).click();
+  await expect(page.getByText(/Verbucht/)).toBeVisible();
+
+  // every collection remembers its own booking
+  const items = await db.directDebitItem.findMany({ where: { run: { clubId } }, orderBy: { name: "asc" } });
+  expect(items.map((i) => [i.name, i.extra, !!i.transactionId])).toEqual([
+    ["Sophie Bauer", true, true],
+    ["Thomas Berger", false, true],
+  ]);
+  // the treasurer removes the doubled income by hand, then the bank returns the collection
+  await db.transaction.delete({ where: { id: items[0].transactionId! } });
+  page.once("dialog", (d) => d.accept());
+  await page
+    .getByRole("row", { name: /Sophie Bauer/ })
+    .getByRole("button", { name: "Rücklastschrift" })
+    .click();
+  await expect(page.getByText(/Rücklastschrift für Sophie Bauer erfasst\. Im Kassabuch gab es zu diesem Einzug keine Buchung mehr/)).toBeVisible();
+  expect(await db.transaction.count({ where: { clubId, category: "Rücklastschrift" } })).toBe(0);
+  expect((await db.transaction.findUniqueOrThrow({ where: { id: cash.id } })).feeYear).toBe(year);
+  expect((await db.member.findUniqueOrThrow({ where: { id: bauer.id } })).feePaidYear).toBe(year);
+});
+
 test("Kontoauszug: Zahlungen werden erkannt, übernommen und nicht doppelt importiert", async ({ page }) => {
   await reset(); // Berger and Huber owe their fee, whatever the tests before did
   await login(page, CLUB, "kassier@demo.at");

@@ -28,7 +28,7 @@ test("Persönlicher Kalender-Link: nur eigene Gruppen, endet mit dem Austritt", 
   await login(page, CLUB, "mitglied@demo.at");
   await page.goto(`${CLUB}/mein-bereich`);
   const href = await page.getByRole("link", { name: "Im Kalender abonnieren" }).getAttribute("href");
-  const path = new URL(href!.replace(/^webcal:/, "http:")).pathname;
+  let path = new URL(href!.replace(/^webcal:/, "http:")).pathname;
   expect(path).toBe(`/api/kalender/${lena.calendarToken}.ics`);
   const club = await db.club.findUniqueOrThrow({ where: { id: clubId } });
   expect(lena.calendarToken).not.toBe(club.calendarToken);
@@ -49,8 +49,18 @@ test("Persönlicher Kalender-Link: nur eigene Gruppen, endet mit dem Austritt", 
   await page.goto(`${OTHER_CLUB}/login`);
   expect((await browserFetch(page, path)).status).toBe(404);
 
+  // passed on by mistake? The member makes a new one, the old one is dead
+  await page.goto(`${CLUB}/mein-bereich`);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Neuen Link erstellen" }).click();
+  await expect(page.getByText("Neuer Kalender-Link erstellt. Der alte funktioniert nicht mehr.")).toBeVisible();
+  expect((await browserFetch(page, `${path}?old`)).status).toBe(404);
+  const renewed = await db.member.findUniqueOrThrow({ where: { id: lena.id } });
+  expect(renewed.calendarToken).not.toBe(lena.calendarToken);
+  path = `/api/kalender/${renewed.calendarToken}.ics`;
+  expect((await browserFetch(page, path)).status).toBe(200);
+
   // leaving the club ends the link, without the board having to renew anything
-  await page.goto(`${CLUB}/login`);
   await db.member.update({ where: { id: lena.id }, data: { status: "AUSGETRETEN" } });
   try {
     // (the feed may be cached for 15 minutes, so ask past the browser cache)

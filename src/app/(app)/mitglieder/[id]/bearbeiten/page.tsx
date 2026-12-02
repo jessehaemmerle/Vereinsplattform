@@ -19,7 +19,7 @@ export default async function EditMemberPage({ params }: { params: Promise<{ id:
       <PageHeader title={`${member.firstName} ${member.lastName} bearbeiten`} />
       <MemberForm
         action={saveMember.bind(null, member.id)}
-        member={{ ...member, fee: member.fee.toString() }}
+        member={{ ...member, fee: member.fee.toString(), calendarToken: "" }}
         groups={await groupOptions(user.club)}
         memberGroups={member.groups.map((g) => g.groupId)}
         cancelHref={`/mitglieder/${member.id}`}

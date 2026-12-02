@@ -133,3 +133,12 @@ export async function toggleShift(formData: FormData) {
   }
   revalidatePath("/mein-bereich");
 }
+
+/** A member replaces the personal calendar link, e.g. after passing it on by mistake. Subscriptions with the old link end. */
+export async function renewOwnCalendarLink() {
+  const user = await requireClubUser();
+  if (!user.member) return;
+  await db.member.update({ where: { id: user.member.id }, data: { calendarToken: crypto.randomUUID() } });
+  await flash("Neuer Kalender-Link erstellt. Der alte funktioniert nicht mehr.");
+  revalidatePath("/mein-bereich");
+}

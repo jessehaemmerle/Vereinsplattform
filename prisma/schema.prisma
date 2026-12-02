@@ -791,8 +791,10 @@ model DirectDebitItem {
   amountCents   Int
   endToEndId    String
   returnedAt    DateTime?
-  /// set when the collection could not settle a fee (already paid, member deleted) and was booked as plain income
+  /// the cash book entry this collection created when the run was booked (runs booked before 2026-12 only stored it for "extra")
   transactionId String?
+  /// the collection could not settle a fee (already paid another way, member deleted) and was booked as plain income
+  extra         Boolean        @default(false)
 
   @@index([mandateRef])
   @@index([memberId])
