@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { MemberStatus, Prisma } from "@prisma/client";
 import { Award, Download, Inbox, Plus, Tags, Upload, UsersRound } from "lucide-react";
 import { db } from "@/lib/db";
-import { currentFeeYear } from "@/lib/fee-year";
+import { currentFeeYear, openFeeWhere } from "@/lib/fee-year";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
 import { formatEur } from "@/lib/format";
@@ -16,6 +16,9 @@ import { hasFeature } from "@/lib/features";
 import { groupOptions, inGroups } from "@/lib/groups";
 
 export const metadata = { title: "Mitglieder" };
+
+/** The list shows this many members at most; a notice says so when more match. */
+const LIST_LIMIT = 500;
 
 const FILTERS: { value: string; label: string }[] = [
   { value: "", label: "Alle außer Ausgetretene" },
@@ -33,7 +36,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
   const year = currentFeeYear(user.club);
 
   const where: Prisma.MemberWhereInput = { clubId: user.clubId };
-  if (status === "offen") Object.assign(where, { status: { not: "AUSGETRETEN" }, fee: { gt: 0 }, OR: [{ feePaidYear: null }, { feePaidYear: { not: year } }] });
+  if (status === "offen") Object.assign(where, openFeeWhere(user.clubId, year));
   else if (status) where.status = status as MemberStatus;
   else where.status = { not: "AUSGETRETEN" };
   if (q.trim()) {
@@ -52,7 +55,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
 
   if (gruppe) Object.assign(where, await inGroups(user.club, [gruppe]));
   const [members, total, applications] = await Promise.all([
-    db.member.findMany({ where, orderBy: [{ lastName: "asc" }, { firstName: "asc" }], take: 500 }),
+    db.member.findMany({ where, orderBy: [{ lastName: "asc" }, { firstName: "asc" }], take: LIST_LIMIT }),
     db.member.count({ where: { clubId: user.clubId } }),
     hasFeature(user.club, "BEITRITT") ? db.membershipApplication.count({ where: { clubId: user.clubId } }) : 0,
   ]);
@@ -132,6 +135,11 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         <button className={buttonClass("secondary")}>Anzeigen</button>
       </form>
 
+      {members.length === LIST_LIMIT && (
+        <p className="border-brass/40 bg-brass-soft mb-4 rounded-md border px-4 py-3 text-sm" role="status">
+          Es werden die ersten {LIST_LIMIT} Mitglieder angezeigt. Nutze Suche oder Filter, um die übrigen zu finden – der CSV-Export enthält alle.
+        </p>
+      )}
       {members.length === 0 ? (
         <EmptyState
           title={total === 0 ? "Noch keine Mitglieder" : "Keine Treffer"}
@@ -177,7 +185,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
                   {canFees && Number(m.fee) > 0 && m.status !== "AUSGETRETEN" && (
                     <ActionButton
                       action={toggleFee}
-                      fields={{ id: m.id, back }}
+                      fields={{ id: m.id, back, want: paid ? "revert" : "pay" }}
                       variant={paid ? "ghost" : "secondary"}
                       confirm={paid ? "Zahlung zurücknehmen? Die automatische Buchung wird gelöscht." : undefined}
                     >

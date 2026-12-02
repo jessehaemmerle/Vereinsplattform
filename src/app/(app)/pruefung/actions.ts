@@ -5,7 +5,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { guarded, writer } from "@/lib/guard";
 import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form";
-import { ensureAudit, yearRange } from "@/lib/audit";
+import { ensureAudit } from "@/lib/audit";
+import { yearRange } from "@/lib/format";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
 

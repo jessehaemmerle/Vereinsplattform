@@ -42,7 +42,8 @@ export async function saveMeeting(id: string | null, _: FormState, formData: For
       else if (withEvents) {
         const created = await tx.event.create({ data: { ...event, clubId: user.clubId } });
         await tx.meeting.update({ where: { id: meeting.id }, data: { eventId: created.id } });
-      } else if (!calendar && meeting.eventId) {
+      } else if (!calendar && meeting.eventId && user.club.modules.includes("EVENTS")) {
+        // only when the form could offer the checkbox: while the calendar module is off, the linked event stays
         await tx.event.delete({ where: { id: meeting.eventId } });
       }
     });
@@ -158,9 +159,11 @@ export async function addResolution(meetingId: string, _: FormState, formData: F
     const user = await writer("notes:write", "NOTIZEN");
     const parsed = resolutionSchema.safeParse(formObject(formData));
     if (!parsed.success) return fromZod(parsed.error);
-    const meeting = await db.meeting.findFirst({ where: { id: meetingId, clubId: user.clubId }, include: { _count: { select: { resolutions: true } } } });
+    const meeting = await db.meeting.findFirst({ where: { id: meetingId, clubId: user.clubId } });
     if (!meeting) return { error: "Versammlung nicht gefunden." };
-    await db.resolution.create({ data: { ...parsed.data, meetingId, clubId: user.clubId, position: meeting._count.resolutions + 1 } });
+    // next number after the highest one: counting would reuse a number after a resolution was deleted
+    const last = await db.resolution.aggregate({ where: { meetingId }, _max: { position: true } });
+    await db.resolution.create({ data: { ...parsed.data, meetingId, clubId: user.clubId, position: (last._max.position ?? 0) + 1 } });
     await logActivity({ clubId: user.clubId, userId: user.id, action: "resolution_added", detail: meeting.title });
     revalidatePath(`/versammlungen/${meetingId}`);
     return { ok: "Beschluss festgehalten." };

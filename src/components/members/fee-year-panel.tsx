@@ -3,7 +3,7 @@ import { FileText, RotateCcw, Undo2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { formatEur, viennaYear } from "@/lib/format";
-import { canStartNextFeeYear, currentFeeYear, startedEarly } from "@/lib/fee-year";
+import { canStartNextFeeYear, currentFeeYear, feeDueWhere, openFeeWhere, startedEarly } from "@/lib/fee-year";
 import { LinkButton } from "@/components/ui/button";
 import { ActionButton } from "@/components/ui/confirm-form";
 import { revertFeeYear, startFeeYear } from "@/app/(app)/mitglieder/actions";
@@ -16,11 +16,11 @@ export async function FeeYearPanel({ user, back }: { user: { clubId: string; rol
   const { club } = user;
   if (!club.modules.includes("MITGLIEDER")) return null;
   const year = currentFeeYear(club);
-  const base = { clubId: user.clubId, status: { not: "AUSGETRETEN" as const }, fee: { gt: 0 } };
+  const base = feeDueWhere(user.clubId);
   const [all, paid, open] = await Promise.all([
     db.member.count({ where: base }),
     db.member.count({ where: { ...base, feePaidYear: year } }),
-    db.member.aggregate({ where: { ...base, OR: [{ feePaidYear: null }, { feePaidYear: { not: year } }] }, _sum: { fee: true } }),
+    db.member.aggregate({ where: openFeeWhere(user.clubId, year), _sum: { fee: true } }),
   ]);
   const canFees = can(user.role, "fees:write");
   const showInvoices = club.modules.includes("FINANZEN") && can(user.role, "finance:read");

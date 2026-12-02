@@ -9,6 +9,7 @@ import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
 import { auditClosed } from "@/lib/audit";
+import { syncFeePaidYear } from "@/lib/invoices";
 
 const txSchema = z.object({
   type: z.enum(["EINNAHME", "AUSGABE"]),
@@ -70,12 +71,15 @@ export async function deleteTransaction(formData: FormData) {
       await flash(closed, "error");
       return;
     }
-    await db.transaction.delete({ where: { id } });
-    // the booking of a paid invoice: the invoice is open again
-    if (tx.invoiceId) await db.invoice.updateMany({ where: { id: tx.invoiceId, status: "PAID" }, data: { status: "ISSUED", paidAt: null } });
-    if (tx.memberId && tx.feeYear) {
-      await db.member.updateMany({ where: { id: tx.memberId, feePaidYear: tx.feeYear }, data: { feePaidYear: null } });
-    }
+    // all or nothing: a booking must never vanish while its invoice still says "paid"
+    await db.$transaction(async (t) => {
+      await t.transaction.delete({ where: { id } });
+      // the booking of a paid invoice: the invoice is open again
+      if (tx.invoiceId) await t.invoice.updateMany({ where: { id: tx.invoiceId, status: "PAID" }, data: { status: "ISSUED", paidAt: null } });
+      if (tx.memberId && tx.feeYear) await syncFeePaidYear(t, tx.memberId);
+      // a bank statement line that created this booking can be assigned again
+      await t.bankEntry.updateMany({ where: { clubId: user.clubId, transactionId: id }, data: { state: "OPEN", transactionId: null, appliedAt: null } });
+    });
     await logActivity({ clubId: user.clubId, userId: user.id, action: "transaction_deleted", detail: `${tx.category} ${tx.amount}` });
     await flash("Buchung gelöscht.");
   });

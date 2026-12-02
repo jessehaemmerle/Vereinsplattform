@@ -83,7 +83,8 @@ export function parseMemberCsv(text: string) {
   result.data.forEach((raw, index) => {
     const line = index + 2;
     const get = (...keys: string[]) => {
-      for (const k of keys) if (raw[k]?.trim()) return raw[k].trim();
+      // our own export puts an apostrophe before cells a spreadsheet would read as a formula: take it off again
+      for (const k of keys) if (raw[k]?.trim()) return raw[k].trim().replace(/^'(?=[=+\-@])/, "");
       return undefined;
     };
     const base = rowSchema.safeParse({

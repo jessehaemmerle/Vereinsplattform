@@ -1,11 +1,11 @@
 "use server";
 
-import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { formObject, fromZod, zf, type FormState } from "@/lib/form";
 import { checkFormToken } from "@/lib/form-token";
 import { rateLimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 import { getPlatformSettings } from "@/lib/legal";
 import { sendMail } from "@/lib/mail";
 import { adminUrl } from "@/lib/hosts";
@@ -29,9 +29,7 @@ export async function submitInquiry(_: FormState, formData: FormData): Promise<F
   if (tenant.kind !== "root") return { error: "Anfragen bitte über die Startseite senden." };
   // bots fill hidden fields and submit instantly; answer like a success so they learn nothing
   if (String(formData.get("website") ?? "") !== "" || !checkFormToken(String(formData.get("t") ?? ""))) return ok;
-  const h = await headers();
-  const ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",").pop()?.trim() ?? "local";
-  if (!rateLimit(`inquiry:${ip}`, 5, 60 * 60_000)) return { error: "Zu viele Anfragen von deiner Verbindung. Bitte versuche es später erneut." };
+  if (!rateLimit(`inquiry:${await clientIp()}`, 5, 60 * 60_000)) return { error: "Zu viele Anfragen von deiner Verbindung. Bitte versuche es später erneut." };
 
   const parsed = schema.safeParse(formObject(formData));
   if (!parsed.success) return fromZod(parsed.error);

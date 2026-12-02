@@ -110,3 +110,8 @@ export function isoDateFile(value: Date) {
 export function daysFromNow(days: number, from = new Date()) {
   return new Date(from.getTime() + days * 86_400_000);
 }
+
+/** Prisma date filter for the bookings of one calendar year (booking dates are stored as UTC midnight). */
+export function yearRange(year: number) {
+  return { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) };
+}

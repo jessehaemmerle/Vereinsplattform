@@ -184,7 +184,7 @@ Passwort jeweils `demo-passwort-123`.
 |---|---|
 | `npm run lint` / `npm run typecheck` | ESLint, TypeScript |
 | `npm test` | Unit-Tests (Vitest) |
-| `npm run test:e2e` | End-to-End-Tests (Playwright) gegen eine laufende App mit Seed-Daten; `E2E_BASE_DOMAIN`/`E2E_PROTOCOL` zum Umstellen |
+| `npm run test:e2e` | End-to-End-Tests (Playwright) gegen eine laufende App mit Seed-Daten; `E2E_BASE_URL`, `E2E_BASE_DOMAIN` und `E2E_PROTOCOL` zum Umstellen |
 | `npm run db:migrate` | neue Migration aus Schemaänderungen erzeugen |
 
 ### Aufbau
@@ -195,7 +195,9 @@ src/lib/                    Auth, Rechte, Lizenzen, Finanzlogik, PDF, iCal, CSV,
 src/app/(auth)/             Anmelden, Passwort setzen/vergessen, Zugang anfordern
 src/app/(app)/              Vereinsbereich, Mitgliederbereich, Plattform (/admin)
 src/app/api/                Downloads: PDF/CSV, Dokumente, Logo, Kalender-Feed, Healthcheck
-docker/                     Caddyfile, Entrypoint
+content/wiki/               Hilfe-Artikel (wiki.<BASE_DOMAIN>)
+docker/                     Caddyfile, Entrypoint, Datensicherung (docker/backup)
+docs/                       Betrieb: Deployment, Datensicherung, Sicherheitsprüfung
 e2e/                        Playwright-Tests
 ```
 

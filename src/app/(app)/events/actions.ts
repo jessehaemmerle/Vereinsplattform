@@ -12,6 +12,8 @@ import { flash } from "@/lib/flash";
 import { fillPlaceholders, sendBulk } from "@/lib/mail";
 import { mailBrand } from "@/lib/branding";
 import { inGroups } from "@/lib/groups";
+import { can } from "@/lib/permissions";
+import { auditClosed } from "@/lib/audit";
 import { after } from "next/server";
 import { pushToMembers, safePush } from "@/lib/push";
 
@@ -46,24 +48,48 @@ export async function saveEvent(id: string | null, _: FormState, formData: FormD
       endsAt: parsed.data.endsAt as Date | null,
       cost: parsed.data.cost && parsed.data.cost > 0 ? parsed.data.cost : null,
     };
-    if (id && !(await db.event.findFirst({ where: { id, clubId: user.clubId } }))) return { error: "Termin nicht gefunden." };
+    const existing = id ? await db.event.findFirst({ where: { id, clubId: user.clubId }, include: { transaction: true } }) : null;
+    if (id && !existing) return { error: "Termin nicht gefunden." };
+    // costs are bookkeeping: only who may write the cash book sets or changes them, for everyone else they stay as they are
+    if (!(can(user.role, "finance:write") && user.club.modules.includes("FINANZEN"))) data.cost = existing?.cost ? Number(existing.cost) : null;
     if (data.groupId && !(user.club.features.includes("GRUPPEN") && (await db.group.findFirst({ where: { id: data.groupId, clubId: user.clubId } }))))
       return { error: "Gruppe nicht gefunden.", fieldErrors: { groupId: "Nicht gefunden" } };
     // the form only offers groups while the feature is on; without the field the event keeps its group
     if (!formData.has("groupId")) delete (data as { groupId?: unknown }).groupId;
 
+    // keep the linked expense booking in sync with the event cost
+    const booking = {
+      type: "AUSGABE" as const,
+      category: "Eventkosten",
+      amount: data.cost ?? 0,
+      date: viennaDay(data.startsAt),
+      description: `Kosten für Termin: ${data.title}`,
+    };
+    const old = existing?.transaction;
+    const bookingChanges = data.cost
+      ? !old || Number(old.amount) !== booking.amount || old.date.getTime() !== booking.date.getTime() || old.description !== booking.description
+      : !!old;
+    if (bookingChanges) {
+      const closed = await auditClosed(user.clubId, old?.date, data.cost ? booking.date : null);
+      if (closed) return { error: `${closed} Die Kosten dieses Termins stehen in diesem Zeitraum im Kassabuch.` };
+    }
+
     let createdId: string | null = null;
     await db.$transaction(async (tx) => {
       const event = id ? await tx.event.update({ where: { id }, data }) : await tx.event.create({ data: { ...data, clubId: user.clubId } });
       if (!id) createdId = event.id;
-      // keep the linked expense booking in sync with the event cost
-      const booking = {
-        type: "AUSGABE" as const,
-        category: "Eventkosten",
-        amount: data.cost ?? 0,
-        date: viennaDay(data.startsAt),
-        description: `Kosten für Termin: ${data.title}`,
-      };
+      // a postponed event takes its helper shifts along; they are reminded again for the new date
+      const moved = existing ? data.startsAt.getTime() - existing.startsAt.getTime() : 0;
+      if (moved) {
+        const shifts = await tx.shift.findMany({ where: { eventId: event.id }, select: { id: true, startsAt: true, endsAt: true } });
+        for (const s of shifts) {
+          await tx.shift.update({
+            where: { id: s.id },
+            data: { startsAt: new Date(s.startsAt.getTime() + moved), endsAt: s.endsAt ? new Date(s.endsAt.getTime() + moved) : null, reminderSentAt: null },
+          });
+        }
+      }
+      if (!bookingChanges) return;
       if (data.cost) {
         await tx.transaction.upsert({ where: { eventId: event.id }, create: { ...booking, clubId: user.clubId, eventId: event.id }, update: booking });
       } else {

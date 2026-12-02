@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { apiUser, forbidden } from "@/lib/api-auth";
 import { formatDateTime, slugify } from "@/lib/format";
-import { renderDocument, type TextBlock } from "@/lib/pdf";
+import { pdfResponse, renderDocument, type TextBlock } from "@/lib/pdf";
 import { clubPdfBrand } from "@/lib/pdf-brand";
 import { agendaItems, RESULT_LABELS } from "@/lib/meetings";
 
@@ -43,11 +43,5 @@ export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) 
     blocks,
     brand: await clubPdfBrand(user.club),
   });
-  return new Response(Buffer.from(pdf), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="protokoll-${slugify(meeting.title)}.pdf"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return pdfResponse(pdf, `protokoll-${slugify(meeting.title)}.pdf`);
 }

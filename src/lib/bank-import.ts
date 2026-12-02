@@ -2,9 +2,10 @@ import "server-only";
 import type { Club } from "@prisma/client";
 import { db } from "@/lib/db";
 import { toNumber } from "@/lib/format";
-import { currentFeeYear } from "@/lib/fee-year";
+import { currentFeeYear, openFeeWhere } from "@/lib/fee-year";
 import { bookFeePayment, InvoiceError, markPaid } from "@/lib/invoices";
-import { decodeStatement, entryHash, parseStatement, suggestMatches, type OpenFee, type OpenInvoice } from "@/lib/bank-statement";
+import { assertBooksOpen } from "@/lib/audit";
+import { decodeStatement, entryHash, parseStatement, pickFeeYear, suggestMatches, type OpenFee, type OpenInvoice } from "@/lib/bank-statement";
 
 export const MAX_STATEMENT_BYTES = 2 * 1024 * 1024;
 
@@ -19,7 +20,7 @@ export async function openTargets(club: Club) {
     }),
     club.modules.includes("MITGLIEDER")
       ? db.member.findMany({
-          where: { clubId: club.id, status: { not: "AUSGETRETEN" }, fee: { gt: 0 }, OR: [{ feePaidYear: null }, { feePaidYear: { not: year } }] },
+          where: openFeeWhere(club.id, year),
           select: { id: true, firstName: true, lastName: true, fee: true, sepaIban: true },
           orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
         })
@@ -74,51 +75,97 @@ export async function importStatement(club: Club, fileName: string, bytes: Uint8
 
 export type Choice = { entryId: string; action: string; category: string };
 
+async function feeYearFor(clubId: string, member: { id: string; feePaidYear: number | null }, bookingDate: Date, current: number) {
+  const from = Math.min(bookingDate.getUTCFullYear(), current);
+  const [invoice, bookings] = await Promise.all([
+    db.invoice.findFirst({
+      where: { issuerClubId: clubId, recipientMemberId: member.id, kind: "INVOICE", status: "ISSUED", feeYear: { gte: from, lte: current } },
+      orderBy: { feeYear: "asc" },
+      select: { feeYear: true },
+    }),
+    db.transaction.findMany({ where: { clubId, memberId: member.id, feeYear: { gte: from, lte: current } }, select: { feeYear: true } }),
+  ]);
+  return pickFeeYear({
+    paymentYear: bookingDate.getUTCFullYear(),
+    current,
+    feePaidYear: member.feePaidYear,
+    openInvoiceYear: invoice?.feeYear ?? null,
+    booked: new Set(bookings.flatMap((t) => (t.feeYear === null ? [] : [t.feeYear]))),
+  });
+}
+
 /** Applies the reviewed choices: pay invoices/fees, book other lines, ignore, or leave open. */
 export async function applyChoices(club: Club, importId: string, choices: Choice[]) {
   const entries = await db.bankEntry.findMany({ where: { importId, clubId: club.id, state: "OPEN", id: { in: choices.map((c) => c.entryId) } } });
   const issuer = { kind: "club" as const, club };
-  const year = currentFeeYear(club);
-  const result = { invoices: 0, fees: 0, bookings: 0, ignored: 0, failed: 0 };
+  const current = currentFeeYear(club);
+  const result = { invoices: 0, fees: 0, bookings: 0, ignored: 0, failed: 0, reasons: [] as string[], notes: [] as string[] };
   for (const entry of entries) {
     const choice = choices.find((c) => c.entryId === entry.id)!;
     const [kind, target] = choice.action.split(":");
+    const handled = (kind === "invoice" && entry.amountCents > 0) || (kind === "fee" && entry.amountCents > 0) || kind === "booking" || kind === "ignore";
+    if (!handled) continue;
+    // claim the line first: a second tab or a repeated submit must not book it again
+    const claimed = await db.bankEntry.updateMany({ where: { id: entry.id, state: "OPEN" }, data: { state: kind === "ignore" ? "IGNORED" : "APPLIED" } });
+    if (!claimed.count) continue;
     try {
-      if (kind === "invoice" && entry.amountCents > 0) {
-        await markPaid(issuer, target, entry.bookingDate);
-        await db.bankEntry.update({ where: { id: entry.id }, data: { state: "APPLIED", matchKind: "invoice", invoiceId: target, appliedAt: new Date() } });
+      if (kind === "invoice") {
+        const invoice = await db.invoice.findFirst({ where: { id: target, issuerClubId: club.id, kind: "INVOICE", status: "ISSUED" } });
+        if (!invoice) throw new InvoiceError("Die Rechnung ist nicht mehr offen.");
+        // marking it paid books the invoice amount – with a different amount received, books and bank would differ
+        if (invoice.grossCents !== entry.amountCents)
+          throw new InvoiceError(`Der Betrag passt nicht zur Rechnung ${invoice.number} – solche Zeilen bitte als Buchung übernehmen.`);
+        await markPaid(issuer, invoice.id, entry.bookingDate);
+        await db.bankEntry.update({ where: { id: entry.id }, data: { matchKind: "invoice", invoiceId: invoice.id, appliedAt: new Date() } });
         result.invoices++;
-      } else if (kind === "fee" && entry.amountCents > 0) {
+      } else if (kind === "fee") {
         const member = await db.member.findFirst({ where: { id: target, clubId: club.id } });
-        if (!member) throw new InvoiceError("Mitglied nicht gefunden");
+        if (!member) throw new InvoiceError("Mitglied nicht gefunden.");
+        const year = await feeYearFor(club.id, member, entry.bookingDate, current);
+        if (!year)
+          throw new InvoiceError(`Der Beitrag von ${member.firstName} ${member.lastName} ist schon verbucht – solche Zeilen bitte als Buchung übernehmen.`);
         const feeInvoice = await db.invoice.findFirst({
           where: { issuerClubId: club.id, recipientMemberId: member.id, feeYear: year, kind: "INVOICE", status: "ISSUED" },
         });
+        // as for invoices: marking it paid books the invoice amount, which must be what the bank received
+        if (feeInvoice && feeInvoice.grossCents !== entry.amountCents)
+          throw new InvoiceError(`Der Betrag passt nicht zur Beitragsrechnung ${feeInvoice.number} – solche Zeilen bitte als Buchung übernehmen.`);
         if (feeInvoice) await markPaid(issuer, feeInvoice.id, entry.bookingDate);
         else await db.$transaction((tx) => bookFeePayment(tx, club.id, member.id, year, entry.amountCents, entry.bookingDate, null));
-        await db.bankEntry.update({ where: { id: entry.id }, data: { state: "APPLIED", matchKind: "fee", memberId: member.id, appliedAt: new Date() } });
-        result.fees++;
-      } else if (kind === "booking") {
-        const description = [entry.name, entry.text].filter(Boolean).join(": ").slice(0, 300) || null;
-        const tx = await db.transaction.create({
-          data: {
-            clubId: club.id,
-            type: entry.amountCents > 0 ? "EINNAHME" : "AUSGABE",
-            category: choice.category.trim().slice(0, 60) || (entry.amountCents > 0 ? "Sonstige Einnahmen" : "Sonstige Ausgaben"),
-            amount: Math.abs(entry.amountCents) / 100,
-            date: entry.bookingDate,
-            description,
-          },
+        // remember what this line paid, so that taking the payment back frees the line again
+        const booking = await db.transaction.findUnique({ where: { memberId_feeYear: { memberId: member.id, feeYear: year } }, select: { id: true } });
+        await db.bankEntry.update({
+          where: { id: entry.id },
+          data: { matchKind: "fee", memberId: member.id, invoiceId: feeInvoice?.id ?? null, transactionId: booking?.id ?? null, appliedAt: new Date() },
         });
-        await db.bankEntry.update({ where: { id: entry.id }, data: { state: "APPLIED", matchKind: "booking", transactionId: tx.id, appliedAt: new Date() } });
+        result.fees++;
+        if (year !== current) result.notes.push(`Beitrag ${year} für ${member.firstName} ${member.lastName}`);
+      } else if (kind === "booking") {
+        await assertBooksOpen(club.id, entry.bookingDate);
+        const description = [entry.name, entry.text].filter(Boolean).join(": ").slice(0, 300) || null;
+        await db.$transaction(async (tx) => {
+          const booking = await tx.transaction.create({
+            data: {
+              clubId: club.id,
+              type: entry.amountCents > 0 ? "EINNAHME" : "AUSGABE",
+              category: choice.category.trim().slice(0, 60) || (entry.amountCents > 0 ? "Sonstige Einnahmen" : "Sonstige Ausgaben"),
+              amount: Math.abs(entry.amountCents) / 100,
+              date: entry.bookingDate,
+              description,
+            },
+          });
+          await tx.bankEntry.update({ where: { id: entry.id }, data: { matchKind: "booking", transactionId: booking.id, appliedAt: new Date() } });
+        });
         result.bookings++;
-      } else if (kind === "ignore") {
-        await db.bankEntry.update({ where: { id: entry.id }, data: { state: "IGNORED" } });
+      } else {
         result.ignored++;
       }
     } catch (e) {
+      // nothing was booked for this line: it is open again
+      await db.bankEntry.update({ where: { id: entry.id }, data: { state: "OPEN" } });
       if (!(e instanceof InvoiceError)) throw e;
       result.failed++;
+      if (!result.reasons.includes(e.message)) result.reasons.push(e.message);
     }
   }
   return result;

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { staff } from "@/lib/guard";
-import { viennaYear } from "@/lib/format";
+import { fromDateTimeInput, viennaYear } from "@/lib/format";
 import { attendanceStats } from "@/lib/attendance";
 import { EmptyState, PageHeader, Table, Td } from "@/components/ui/misc";
 
@@ -12,8 +12,9 @@ export default async function AttendanceStatsPage({ searchParams }: { searchPara
   const current = viennaYear();
   const parsed = Number((await searchParams).jahr);
   const year = Number.isInteger(parsed) && parsed > 2000 && parsed <= current ? parsed : current;
-  const start = new Date(Date.UTC(year, 0, 1));
-  const end = new Date(Date.UTC(year + 1, 0, 1));
+  // the year turns at midnight in Vienna, not in UTC (a New Year's Eve event must not slip into the next year)
+  const start = fromDateTimeInput(`${year}-01-01T00:00`);
+  const end = fromDateTimeInput(`${year + 1}-01-01T00:00`);
   const [events, members] = await Promise.all([
     db.event.findMany({
       where: { clubId: user.clubId, attendanceRecordedAt: { not: null }, startsAt: { gte: start, lt: end } },

@@ -37,6 +37,13 @@ if [ "${CONFIRM:-}" != yes ]; then
 fi
 
 safety="$(date -u +%Y-%m-%d_%H%M)_vor-wiederherstellung"
+# never write over an existing set: restoring a "_vor-wiederherstellung" copy within the same minute would
+# otherwise replace that very copy with a dump of the (by then empty) database
+n=2
+while [ -e "$BACKUP_DIR/daily/$safety" ]; do
+  safety="$(date -u +%Y-%m-%d_%H%M)-${n}_vor-wiederherstellung"
+  n=$((n + 1))
+done
 echo "Aktueller Stand wird gesichert als daily/$safety …"
 mkdir -p "$BACKUP_DIR/daily/$safety"
 pg_dump --format=custom --file="$BACKUP_DIR/daily/$safety/db.dump"
@@ -44,7 +51,19 @@ tar -C "$UPLOADS" -czf "$BACKUP_DIR/daily/$safety/uploads.tar.gz" .
 (cd "$BACKUP_DIR/daily/$safety" && sha256sum db.dump uploads.tar.gz >SHA256SUMS)
 
 echo "Datenbank wird wiederhergestellt …"
-pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error -d "${PGDATABASE:-postgres}" "$dir/db.dump"
+# Empty the database first, then load the dump in ONE transaction: either the whole backup is in, or nothing
+# changed. (Dropping object by object, as pg_restore --clean does, fails halfway when the live database has
+# tables from a newer version that the backup does not know.)
+if ! {
+  psql -v ON_ERROR_STOP=1 -q -d "${PGDATABASE:-postgres}" -c 'DROP SCHEMA IF EXISTS public CASCADE' -c 'CREATE SCHEMA public' &&
+    pg_restore --no-owner --no-privileges --exit-on-error --single-transaction -d "${PGDATABASE:-postgres}" "$dir/db.dump"
+}; then
+  echo >&2
+  echo "FEHLER: Die Datenbank konnte nicht wiederhergestellt werden und ist jetzt leer." >&2
+  echo "Der Stand von vorhin ist gesichert. So holst du ihn zurück:" >&2
+  echo "  CONFIRM=yes sh /scripts/restore.sh $safety" >&2
+  exit 1
+fi
 echo "Dateien werden wiederhergestellt …"
 find "$UPLOADS" -mindepth 1 -delete
 tar -C "$UPLOADS" -xzf "$dir/uploads.tar.gz"

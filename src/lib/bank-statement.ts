@@ -262,3 +262,24 @@ export function suggestMatches(entries: StatementEntry[], invoices: OpenInvoice[
     return { kind: "fee", memberId: fee.memberId };
   });
 }
+
+/**
+ * The fee year a payment settles. Normally the current one. An earlier year only when it is certain that the
+ * member still owes it: an open fee invoice for that year, or the member has paid before and the years since
+ * are not booked (a December transfer imported in January settles last year's fee, not the new one).
+ * A member who never paid has no known arrears, so the payment counts for the current year.
+ * Null if everything up to the current fee year is already booked.
+ */
+export function pickFeeYear(o: {
+  paymentYear: number;
+  current: number;
+  feePaidYear: number | null;
+  openInvoiceYear: number | null;
+  booked: ReadonlySet<number>;
+}) {
+  if (o.openInvoiceYear !== null) return o.openInvoiceYear;
+  const from = Math.min(o.paymentYear, o.current);
+  const start = o.feePaidYear === null ? o.current : Math.max(from, o.feePaidYear + 1);
+  for (let year = start; year <= o.current; year++) if (!o.booked.has(year)) return year;
+  return null;
+}

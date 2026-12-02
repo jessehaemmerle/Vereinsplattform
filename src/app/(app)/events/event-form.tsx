@@ -20,10 +20,13 @@ export function EventForm({
   action,
   event,
   groups = [],
+  canCost = true,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   event?: EventData;
   groups?: { id: string; name: string }[];
+  /** costs are booked in the cash book, so only roles that may write it see the field */
+  canCost?: boolean;
 }) {
   return (
     <ActionForm action={action} className="max-w-2xl">
@@ -43,13 +46,15 @@ export function EventForm({
         />
       )}
       <Textarea label="Beschreibung" name="description" defaultValue={event?.description ?? ""} rows={5} />
-      <Input
-        label="Kosten für den Verein (EUR, optional)"
-        name="cost"
-        inputMode="decimal"
-        defaultValue={event?.cost}
-        hint="Wird automatisch als Ausgabe „Eventkosten“ in den Finanzen gebucht und bei Änderungen angepasst."
-      />
+      {canCost && (
+        <Input
+          label="Kosten für den Verein (EUR, optional)"
+          name="cost"
+          inputMode="decimal"
+          defaultValue={event?.cost}
+          hint="Wird automatisch als Ausgabe „Eventkosten“ in den Finanzen gebucht und bei Änderungen angepasst."
+        />
+      )}
       <Checkbox
         label="Für Mitglieder sichtbar"
         name="public"

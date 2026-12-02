@@ -181,7 +181,7 @@ export function wrapText(text: string, width: number, measure: (t: string) => nu
 
 export type TextBlock = { heading?: string; text: string };
 
-/** Running text document (minutes, letters): headings and wrapped paragraphs, same letterhead as reports. */
+/** Running text document (minutes, letters): headings and wrapped paragraphs, with the club's colour bar (no logo). */
 export async function renderDocument(opts: { title: string; subtitle: string; blocks: TextBlock[]; brand?: PdfBrand }) {
   const doc = await PDFDocument.create();
   doc.setTitle(opts.title);
@@ -228,4 +228,11 @@ export async function renderDocument(opts: { title: string; subtitle: string; bl
     p.drawText(label, { x: A4[0] - MARGIN - font.widthOfTextAtSize(label, 8), y: 24, size: 8, font, color: MUTED });
   });
   return doc.save();
+}
+
+/** HTTP response for a generated PDF; never cached, because it shows live club data. */
+export function pdfResponse(pdf: Uint8Array, filename: string, disposition: "inline" | "attachment" = "attachment") {
+  return new Response(Buffer.from(pdf), {
+    headers: { "Content-Type": "application/pdf", "Content-Disposition": `${disposition}; filename="${filename}"`, "Cache-Control": "private, no-store" },
+  });
 }

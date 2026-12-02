@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { guarded, writer } from "@/lib/guard";
-import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form";
+import { formObject, fromZod, handleError, zf, type FormState, safePath } from "@/lib/form";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
 import { viennaDay } from "@/lib/format";
@@ -113,5 +113,5 @@ export async function returnLoan(formData: FormData) {
     await flash(`„${loan.item.name}“ zurückgenommen.`);
   });
   revalidatePath("/inventar");
-  redirect(back.startsWith("/") ? back : "/inventar");
+  redirect(safePath(back, "/inventar"));
 }

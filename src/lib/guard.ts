@@ -2,7 +2,8 @@ import "server-only";
 import { notFound } from "next/navigation";
 import type { ClubFeature, Module } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
-import { assertLicensed, LicenseError } from "@/lib/license";
+import { assertLicensed } from "@/lib/license";
+import { UserError } from "@/lib/errors";
 import { flash } from "@/lib/flash";
 import type { Permission } from "@/lib/permissions";
 
@@ -21,12 +22,12 @@ export async function writer(permission: Permission, module?: Module, feature?: 
   return user;
 }
 
-/** For button-style actions without a form state: license problems become a flash message. */
+/** For button-style actions without a form state: messages meant for the user (license, closed books …) become a flash message. */
 export async function guarded(fn: () => Promise<void>) {
   try {
     await fn();
   } catch (error) {
-    if (error instanceof LicenseError) {
+    if (error instanceof UserError) {
       await flash(error.message, "error");
       return;
     }

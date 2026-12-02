@@ -1,11 +1,12 @@
 #!/bin/sh
 # Automatic backup of the platform: database dump + uploaded files, once a day.
 #
-#  - keeps the last BACKUP_KEEP_DAILY daily, BACKUP_KEEP_WEEKLY weekly (Sundays) and
-#    BACKUP_KEEP_MONTHLY monthly (1st of the month) backups (weekly/monthly are hard links, no extra space)
+#  - keeps the last BACKUP_KEEP_DAILY daily, BACKUP_KEEP_WEEKLY weekly and BACKUP_KEEP_MONTHLY monthly backups;
+#    the first successful backup of a week or month becomes the weekly or monthly one (hard links, no extra space)
 #  - restores every new dump into a scratch database and compares it with the live one (restore test)
 #  - copies everything to a second location with rclone if BACKUP_RCLONE_REMOTE is set (strongly recommended:
-#    a backup on the same disk does not survive the loss of the server)
+#    a backup on the same disk does not survive the loss of the server); that copy only ever adds, old sets
+#    are removed there by age
 #  - writes status.json, which the app shows to platform admins and e-mails them about when it goes stale
 #
 # Usage: backup.sh          wait for BACKUP_HOUR_UTC every day (container entrypoint)
@@ -40,8 +41,15 @@ write_status() { # ok name message db_bytes uploads_bytes tables clubs members o
   mv "$tmp" "$STATUS"
 }
 
-count() { # database query
-  psql -d "$1" -tAc "$2" 2>/dev/null | tr -d ' ' || echo 0
+count() { # database query – prints a number, or ERR if the query failed (so a failure never looks like a match)
+  out=$(psql -d "$1" -tAc "$2" 2>/dev/null) || { echo ERR; return 0; }
+  out=$(printf '%s' "$out" | tr -d ' ')
+  case "$out" in '' | *[!0-9]*) echo ERR ;; *) echo "$out" ;; esac
+}
+
+# date (YYYY-MM-DD) of the newest backup in a folder, empty if there is none
+newest_date() {
+  ls -1 "$1" 2>/dev/null | grep -v _vor- | sort | tail -n1 | cut -d_ -f1
 }
 
 prune() { # directory keep
@@ -89,6 +97,12 @@ run_backup() {
   members=$(count "$check" 'select count(*) from "Member"')
   live_clubs=$(count "${PGDATABASE:-postgres}" 'select count(*) from "Club"')
   dropdb "$check" >/dev/null 2>&1 || true
+  case "$tables$live_tables$clubs$members$live_clubs" in
+  *ERR*)
+    fail "Die Sicherung ließ sich nicht mit der Datenbank vergleichen"
+    return 1
+    ;;
+  esac
   if [ "$tables" != "$live_tables" ] || [ "$tables" = 0 ]; then
     fail "Sicherung unvollständig: $tables von $live_tables Tabellen"
     return 1
@@ -99,16 +113,21 @@ run_backup() {
     return 1
   fi
 
-  (cd "$work" && sha256sum db.dump uploads.tar.gz >SHA256SUMS)
+  # every step is checked by hand: inside "run_backup || true" the shell does not stop on errors by itself
+  (cd "$work" && sha256sum db.dump uploads.tar.gz >SHA256SUMS) || { fail "Prüfsummen konnten nicht geschrieben werden (Speicher voll?)"; return 1; }
   db_bytes=$(wc -c <"$work/db.dump" | tr -d ' ')
   up_bytes=$(wc -c <"$work/uploads.tar.gz" | tr -d ' ')
   rm -rf "${BACKUP_DIR:?}/daily/$stamp" "${BACKUP_DIR:?}/weekly/$stamp" "${BACKUP_DIR:?}/monthly/$stamp" # a second run in the same minute replaces it
-  mv "$work" "$BACKUP_DIR/daily/$stamp"
+  mv "$work" "$BACKUP_DIR/daily/$stamp" || { fail "Sicherung konnte nicht abgelegt werden"; return 1; }
   log "Sicherung $stamp fertig ($db_bytes + $up_bytes Bytes, $clubs Vereine, $members Mitglieder)"
 
-  # weekly and monthly copies share the files with the daily one (hard links)
-  if [ "$(date -u +%u)" = 7 ]; then cp -al "$BACKUP_DIR/daily/$stamp" "$BACKUP_DIR/weekly/$stamp" 2>/dev/null || cp -a "$BACKUP_DIR/daily/$stamp" "$BACKUP_DIR/weekly/$stamp"; fi
-  if [ "$(date -u +%d)" = 01 ]; then cp -al "$BACKUP_DIR/daily/$stamp" "$BACKUP_DIR/monthly/$stamp" 2>/dev/null || cp -a "$BACKUP_DIR/daily/$stamp" "$BACKUP_DIR/monthly/$stamp"; fi
+  # Weekly and monthly copies share the files with the daily one (hard links). They are made from the first
+  # successful backup of each week and month, so a failed run on one particular day does not skip the period.
+  link_copy() { cp -al "$BACKUP_DIR/daily/$stamp" "$1/$stamp" 2>/dev/null || cp -a "$BACKUP_DIR/daily/$stamp" "$1/$stamp" || log "WARNUNG: Kopie nach $1 fehlgeschlagen"; }
+  last=$(newest_date "$BACKUP_DIR/weekly")
+  if [ -z "$last" ] || [ "$(date -u -d "$last" +%G-%V 2>/dev/null)" != "$(date -u +%G-%V)" ]; then link_copy "$BACKUP_DIR/weekly"; fi
+  last=$(newest_date "$BACKUP_DIR/monthly")
+  if [ -z "$last" ] || [ "${last%-*}" != "$(date -u +%Y-%m)" ]; then link_copy "$BACKUP_DIR/monthly"; fi
   prune "$BACKUP_DIR/daily" "$KEEP_DAILY"
   prune "$BACKUP_DIR/weekly" "$KEEP_WEEKLY"
   prune "$BACKUP_DIR/monthly" "$KEEP_MONTHLY"
@@ -116,8 +135,16 @@ run_backup() {
   offsite=off
   if [ -n "$REMOTE" ]; then
     log "Kopie nach $REMOTE …"
-    if rclone sync "$BACKUP_DIR" "$REMOTE" --exclude ".work-*/**" --exclude "status.json*" --links --quiet; then
+    # copy, never sync: if this folder is ever empty or damaged (disk swapped, volume deleted), the second
+    # location must keep its history. Old sets are removed there by age instead.
+    if rclone copy "$BACKUP_DIR" "$REMOTE" --exclude ".work-*/**" --exclude "status.json*" --quiet; then
       offsite=ok
+      # "name:" + "daily" must not become "name:/daily": with some remotes that is another (absolute) path
+      case "$REMOTE" in *:) sub=$REMOTE ;; *) sub="$REMOTE/" ;; esac
+      rclone delete "${sub}daily" --min-age "${KEEP_DAILY}d" --quiet || log "WARNUNG: alte tägliche Sicherungen am zweiten Ort konnten nicht entfernt werden"
+      rclone delete "${sub}weekly" --min-age "$((KEEP_WEEKLY * 7))d" --quiet || log "WARNUNG: alte wöchentliche Sicherungen am zweiten Ort konnten nicht entfernt werden"
+      rclone delete "${sub}monthly" --min-age "$((KEEP_MONTHLY * 31))d" --quiet || log "WARNUNG: alte monatliche Sicherungen am zweiten Ort konnten nicht entfernt werden"
+      rclone rmdirs "$REMOTE" --leave-root --quiet 2>/dev/null || true
     else
       offsite=failed
       write_status false "$stamp" "Sicherung erstellt, aber die Kopie nach $REMOTE ist fehlgeschlagen" "$db_bytes" "$up_bytes" "$tables" "$clubs" "$members" "$offsite"

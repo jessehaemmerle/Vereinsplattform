@@ -2,35 +2,41 @@ import "server-only";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomToken } from "@/lib/crypto";
+import { UploadError } from "@/lib/errors";
 
-const ROOT = path.resolve(process.env.UPLOAD_DIR ?? "./data/uploads");
+/*
+ * The upload folder is only known at runtime. Without the turbopackIgnore comments the build tries to trace
+ * "any file these calls could read" and copies the whole project (source, tests, even a local .env) into the
+ * standalone output.
+ */
+const ROOT = path.resolve(/* turbopackIgnore: true */ process.env.UPLOAD_DIR ?? "./data/uploads");
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 function resolveSafe(name: string) {
-  const full = path.resolve(ROOT, name);
+  const full = path.resolve(/* turbopackIgnore: true */ ROOT, name);
   if (!full.startsWith(ROOT + path.sep)) throw new Error("Ungültiger Dateipfad");
   return full;
 }
 
 export async function storeFile(file: File) {
-  if (file.size > MAX_UPLOAD_BYTES) throw new Error("Die Datei ist größer als 20 MB.");
-  await mkdir(ROOT, { recursive: true });
+  if (file.size > MAX_UPLOAD_BYTES) throw new UploadError(`Die Datei ist größer als ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`);
+  await mkdir(/* turbopackIgnore: true */ ROOT, { recursive: true });
   const ext = path
     .extname(file.name)
     .toLowerCase()
     .replace(/[^.a-z0-9]/g, "")
     .slice(0, 10);
   const storageName = `${randomToken(18)}${ext}`;
-  await writeFile(resolveSafe(storageName), Buffer.from(await file.arrayBuffer()));
+  await writeFile(/* turbopackIgnore: true */ resolveSafe(storageName), Buffer.from(await file.arrayBuffer()));
   return storageName;
 }
 
 export async function readStoredFile(storageName: string) {
-  return readFile(resolveSafe(storageName));
+  return readFile(/* turbopackIgnore: true */ resolveSafe(storageName));
 }
 
 export async function deleteStoredFile(storageName: string) {
-  await unlink(resolveSafe(storageName)).catch(() => undefined);
+  await unlink(/* turbopackIgnore: true */ resolveSafe(storageName)).catch(() => undefined);
 }
 
 const SIGNATURES: Record<string, (b: Uint8Array) => boolean> = {
@@ -52,12 +58,10 @@ export async function storeImage(file: File, allowed: string[], maxBytes: number
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = sniffImage(bytes);
   if (!type || !allowed.includes(type)) throw new UploadError(`Erlaubt sind ${allowed.map((t) => t.toUpperCase()).join(", ")}.`);
-  await mkdir(ROOT, { recursive: true });
+  await mkdir(/* turbopackIgnore: true */ ROOT, { recursive: true });
   const storageName = `${randomToken(18)}.${type}`;
-  await writeFile(resolveSafe(storageName), bytes);
+  await writeFile(/* turbopackIgnore: true */ resolveSafe(storageName), bytes);
   return storageName;
 }
 
-export class UploadError extends Error {
-  name = "UploadError";
-}
+export { UploadError };

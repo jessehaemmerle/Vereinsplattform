@@ -3,7 +3,7 @@ import { Download } from "lucide-react";
 import { db } from "@/lib/db";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
-import { yearRange } from "@/lib/audit";
+import { yearRange } from "@/lib/format";
 import { budgetTotals, compareBudget, yearElapsed } from "@/lib/budget";
 import { DEFAULT_CATEGORIES } from "@/lib/finance";
 import { formatEur, viennaYear } from "@/lib/format";

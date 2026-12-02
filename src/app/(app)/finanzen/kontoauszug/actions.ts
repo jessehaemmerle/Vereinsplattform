@@ -36,13 +36,15 @@ export async function applyStatement(importId: string, formData: FormData) {
     const r = await applyChoices(user.club, importId, choices);
     const parts = [
       r.invoices && `${r.invoices} Rechnungen bezahlt`,
-      r.fees && `${r.fees} Beiträge verbucht`,
+      r.fees && `${r.fees} Beiträge verbucht${r.notes.length ? ` (davon ${r.notes.join(", ")})` : ""}`,
       r.bookings && `${r.bookings} Buchungen übernommen`,
       r.ignored && `${r.ignored} ignoriert`,
     ].filter(Boolean);
     if (parts.length) await logActivity({ clubId: user.clubId, userId: user.id, action: "statement_applied", detail: parts.join(", ") });
     await flash(
-      parts.length ? `${parts.join(", ")}.${r.failed ? ` ${r.failed} Zeilen gingen nicht (z. B. Rechnung schon bezahlt).` : ""}` : "Nichts ausgewählt.",
+      parts.length || r.failed
+        ? `${parts.length ? `${parts.join(", ")}. ` : ""}${r.failed ? `${r.failed} ${r.failed === 1 ? "Zeile blieb" : "Zeilen blieben"} offen: ${r.reasons.join(" ")}` : ""}`.trim()
+        : "Nichts ausgewählt.",
       r.failed ? "error" : "success",
     );
   });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LicenseError } from "@/lib/errors";
+import { UserError } from "@/lib/errors";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: string } | undefined;
 
@@ -24,8 +24,7 @@ export function formObject(formData: FormData) {
 }
 
 export function handleError(error: unknown): FormState {
-  if (error instanceof LicenseError || (error instanceof Error && (error.name === "UploadError" || error.name === "InvoiceError")))
-    return { error: error.message };
+  if (error instanceof UserError) return { error: error.message };
   if (isRedirect(error)) throw error;
   console.error(error);
   return { error: "Das hat nicht geklappt. Bitte versuche es erneut." };
@@ -33,6 +32,18 @@ export function handleError(error: unknown): FormState {
 
 function isRedirect(error: unknown) {
   return typeof error === "object" && error !== null && "digest" in error && String((error as { digest: unknown }).digest).startsWith("NEXT_");
+}
+
+/**
+ * Reads an amount the way people type it here: "1.500", "1.500,00", "1500,5", "12,50", also "12.50".
+ * A dot followed by exactly three digits is a thousands separator ("1.500" is fifteen hundred, not one and a half).
+ * Returns NaN for anything else, including more than two decimals.
+ */
+export function parseAmount(input: string) {
+  let text = input.replace(/[\s\u00a0€]/g, "");
+  if (text.includes(",")) text = text.replace(/\./g, "").replace(",", ".");
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(text)) text = text.replace(/\./g, "");
+  return /^-?\d+(\.\d{1,2})?$/.test(text) ? Number(text) : NaN;
 }
 
 // Reusable zod helpers for form fields
@@ -51,17 +62,17 @@ export const zf = {
   date: (label: string) => z.preprocess((v) => (typeof v === "string" && v ? new Date(`${v}T00:00:00Z`) : undefined), z.date({ error: `${label} fehlt` })),
   money: (label: string) =>
     z.preprocess(
-      (v) => (typeof v === "string" ? Number(v.replace(/\s/g, "").replace(",", ".")) : v),
+      (v) => (typeof v === "string" ? parseAmount(v) : v),
       z
-        .number({ error: `${label} ist keine Zahl` })
+        .number({ error: `${label} ist kein gültiger Betrag` })
         .min(0, `${label} darf nicht negativ sein`)
         .max(10_000_000, `${label} ist zu hoch`),
     ),
   optMoney: (label: string) =>
     z.preprocess(
-      (v) => (typeof v === "string" ? (v.trim() === "" ? null : Number(v.replace(/\s/g, "").replace(",", "."))) : v),
+      (v) => (typeof v === "string" ? (v.trim() === "" ? null : parseAmount(v)) : v),
       z
-        .number({ error: `${label} ist keine Zahl` })
+        .number({ error: `${label} ist kein gültiger Betrag` })
         .min(0, `${label} darf nicht negativ sein`)
         .nullable(),
     ),
@@ -70,3 +81,11 @@ export const zf = {
   checkbox: () => z.preprocess((v) => v === "on" || v === "true", z.boolean()),
   password: () => z.string().min(10, "Mindestens 10 Zeichen").max(200),
 };
+
+/**
+ * A path on this site taken from a form field or query ("back", "next"), or the fallback. Rejects anything
+ * a browser could read as another host ("//evil.example", "/\\evil.example").
+ */
+export function safePath(value: unknown, fallback: string) {
+  return typeof value === "string" && /^\/(?![/\\])[^\\\s]*$/.test(value) ? value : fallback;
+}

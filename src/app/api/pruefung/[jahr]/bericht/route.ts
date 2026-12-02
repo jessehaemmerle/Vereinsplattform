@@ -1,7 +1,7 @@
 import { apiUser, forbidden } from "@/lib/api-auth";
 import { loadAudit } from "@/lib/audit";
 import { formatDate, formatEur } from "@/lib/format";
-import { renderDocument, type TextBlock } from "@/lib/pdf";
+import { pdfResponse, renderDocument, type TextBlock } from "@/lib/pdf";
 import { clubPdfBrand } from "@/lib/pdf-brand";
 
 export async function GET(_: Request, ctx: { params: Promise<{ jahr: string }> }) {
@@ -56,11 +56,5 @@ export async function GET(_: Request, ctx: { params: Promise<{ jahr: string }> }
     blocks,
     brand: await clubPdfBrand(user.club),
   });
-  return new Response(Buffer.from(pdf), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="pruefbericht-${year}.pdf"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return pdfResponse(pdf, `pruefbericht-${year}.pdf`);
 }

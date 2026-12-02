@@ -1,11 +1,12 @@
 import "server-only";
-import type { Club } from "@prisma/client";
+import type { Club, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { formatDate, toNumber, viennaDateString, viennaDay } from "@/lib/format";
 import { bookFeePayment, InvoiceError, markPaid, revertFeePayment } from "@/lib/invoices";
 import { buildPain008, sequenceFor } from "@/lib/sepa";
 import { mailBrand } from "@/lib/branding";
 import { sendBulk } from "@/lib/mail";
+import { assertBooksOpen } from "@/lib/audit";
 
 /** Members whose fee for the year can be collected now: mandate, open fee, not already in a file. */
 export async function debitCandidates(clubId: string, year: number) {
@@ -53,6 +54,34 @@ export async function createDebitRun(club: Club, year: number, memberIds: string
   if (missing.length) throw new InvoiceError(`Für Lastschriften fehlen noch: ${missing.join(", ")} (Rechnungen → Einstellungen).`);
   if (collectionDate < earliestCollectionDate()) throw new InvoiceError(`Das Einzugsdatum muss frühestens am ${formatDate(earliestCollectionDate())} liegen.`);
   const wanted = new Set(memberIds);
+  // One file at a time per club and year: a second treasurer (or tab) waits here and then sees who is already in a file.
+  const { run, candidates } = await db.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`debit:${club.id}:${year}`}))`;
+      return createRunLocked(tx, club, year, wanted, collectionDate);
+    },
+    { timeout: 60_000, maxWait: 15_000 },
+  );
+  let notified = 0;
+  if (notify) {
+    const brand = mailBrand(club);
+    const amount = (cents: number) => new Intl.NumberFormat("de-AT", { style: "currency", currency: "EUR" }).format(cents / 100);
+    const result = await sendBulk(
+      candidates.map((c) => ({
+        to: c.member.email,
+        subject: `Ankündigung: Mitgliedsbeitrag ${year} per Lastschrift`,
+        text: `Liebe/r ${c.member.firstName},\n\nwir ziehen den Mitgliedsbeitrag ${year} über ${amount(c.amountCents)} am ${formatDate(collectionDate)} von deinem Konto ${c.member.sepaIban!.slice(0, 4)} … ${c.member.sepaIban!.slice(-4)} ein.\n\nMandatsreferenz: ${c.member.sepaMandateRef}\nGläubiger-ID: ${club.creditorId}\n\nBitte sorge für ausreichende Deckung. Danke!\n${club.name}`,
+        replyTo: club.email ?? undefined,
+        brand,
+      })),
+    );
+    notified = result.sent;
+  }
+  return { run, notified };
+}
+
+async function createRunLocked(tx: Prisma.TransactionClient, club: Club, year: number, wanted: Set<string>, collectionDate: Date) {
+  // read with the plain client: it sees what a run committed just before us created
   const candidates = (await debitCandidates(club.id, year)).filter((c) => wanted.has(c.member.id));
   if (!candidates.length) throw new InvoiceError("Keine der ausgewählten Personen kann eingezogen werden.");
   const previous = await db.directDebitItem.findMany({
@@ -60,7 +89,7 @@ export async function createDebitRun(club: Club, year: number, memberIds: string
     select: { mandateRef: true, returnedAt: true },
   });
   const stamp = `${viennaDateString().replace(/-/g, "")}${Date.now().toString(36).toUpperCase().slice(-5)}`;
-  const run = await db.directDebitRun.create({
+  const run = await tx.directDebitRun.create({
     data: {
       clubId: club.id,
       msgId: `VP-${stamp}`,
@@ -84,22 +113,7 @@ export async function createDebitRun(club: Club, year: number, memberIds: string
       },
     },
   });
-  let notified = 0;
-  if (notify) {
-    const brand = mailBrand(club);
-    const amount = (cents: number) => new Intl.NumberFormat("de-AT", { style: "currency", currency: "EUR" }).format(cents / 100);
-    const result = await sendBulk(
-      candidates.map((c) => ({
-        to: c.member.email,
-        subject: `Ankündigung: Mitgliedsbeitrag ${year} per Lastschrift`,
-        text: `Liebe/r ${c.member.firstName},\n\nwir ziehen den Mitgliedsbeitrag ${year} über ${amount(c.amountCents)} am ${formatDate(collectionDate)} von deinem Konto ${c.member.sepaIban!.slice(0, 4)} … ${c.member.sepaIban!.slice(-4)} ein.\n\nMandatsreferenz: ${c.member.sepaMandateRef}\nGläubiger-ID: ${club.creditorId}\n\nBitte sorge für ausreichende Deckung. Danke!\n${club.name}`,
-        replyTo: club.email ?? undefined,
-        brand,
-      })),
-    );
-    notified = result.sent;
-  }
-  return { run, notified };
+  return { run, candidates };
 }
 
 export async function debitRunXml(club: Club, runId: string) {
@@ -127,19 +141,52 @@ export async function debitRunXml(club: Club, runId: string) {
   };
 }
 
-/** After the bank has collected: fees and fee invoices count as paid on the collection date. */
+/**
+ * After the bank has collected: fees and fee invoices count as paid on the collection date.
+ * All or nothing, so a failure halfway never leaves a run that is partly booked. Money collected for a fee that
+ * was paid another way in the meantime (or for a member deleted since) is still booked as income – the bank has
+ * it – and reported as `extra` so the treasurer can refund it.
+ */
 export async function bookDebitRun(club: Club, runId: string) {
-  const run = await db.directDebitRun.findFirst({ where: { id: runId, clubId: club.id, status: "CREATED" }, include: { items: true } });
-  if (!run) throw new InvoiceError("Diese Lastschrift ist schon verbucht.");
   const issuer = { kind: "club" as const, club };
-  for (const item of run.items) {
-    if (item.returnedAt || !item.memberId) continue;
-    const invoice = item.invoiceId ? await db.invoice.findFirst({ where: { id: item.invoiceId, issuerClubId: club.id, status: "ISSUED" } }) : null;
-    if (invoice) await markPaid(issuer, invoice.id, run.collectionDate);
-    else await db.$transaction((tx) => bookFeePayment(tx, club.id, item.memberId!, run.feeYear, item.amountCents, run.collectionDate, null));
-  }
-  await db.directDebitRun.update({ where: { id: run.id }, data: { status: "BOOKED", bookedAt: new Date() } });
-  return run;
+  return db.$transaction(
+    async (tx) => {
+      const run = await tx.directDebitRun.findFirst({ where: { id: runId, clubId: club.id, status: "CREATED" }, include: { items: true } });
+      if (!run) throw new InvoiceError("Diese Lastschrift ist schon verbucht.");
+      await assertBooksOpen(club.id, run.collectionDate);
+      // claim it: two clicks at the same moment book once
+      const { count } = await tx.directDebitRun.updateMany({ where: { id: run.id, status: "CREATED" }, data: { status: "BOOKED", bookedAt: new Date() } });
+      if (!count) throw new InvoiceError("Diese Lastschrift ist schon verbucht.");
+      const extra: string[] = [];
+      for (const item of run.items) {
+        if (item.returnedAt) continue;
+        const invoice = item.invoiceId ? await tx.invoice.findFirst({ where: { id: item.invoiceId, issuerClubId: club.id, status: "ISSUED" } }) : null;
+        if (invoice) {
+          await markPaid(issuer, invoice.id, run.collectionDate, tx);
+          continue;
+        }
+        const booked = item.memberId ? await bookFeePayment(tx, club.id, item.memberId, run.feeYear, item.amountCents, run.collectionDate, null) : false;
+        if (booked) continue;
+        const member = item.memberId ? await tx.member.findFirst({ where: { id: item.memberId, clubId: club.id }, select: { id: true } }) : null;
+        const booking = await tx.transaction.create({
+          data: {
+            clubId: club.id,
+            memberId: member?.id ?? null,
+            type: "EINNAHME",
+            category: "Mitgliedsbeitrag",
+            amount: item.amountCents / 100,
+            date: run.collectionDate,
+            description: `Lastschrift ${run.msgId} – ${item.name} (Beitrag ${run.feeYear} war schon verbucht oder Mitglied gelöscht, bitte prüfen)`,
+          },
+        });
+        // remembered on the item: if the bank returns this collection, exactly this booking goes, not the fee payment
+        await tx.directDebitItem.update({ where: { id: item.id }, data: { transactionId: booking.id } });
+        extra.push(item.name);
+      }
+      return { run, extra };
+    },
+    { timeout: 120_000, maxWait: 10_000 },
+  );
 }
 
 /** Rücklastschrift: the bank returned one collection – the fee is open again (and the next collection a first one). */
@@ -151,6 +198,17 @@ export async function returnDebitItem(club: Club, itemId: string) {
     await db.$transaction([
       db.directDebitItem.delete({ where: { id: item.id } }),
       db.directDebitRun.update({ where: { id: item.runId }, data: { count: { decrement: 1 }, totalCents: { decrement: item.amountCents } } }),
+    ]);
+    return item;
+  }
+  if (item.transactionId) {
+    // The collection did not settle a fee (it was already paid another way): only its own income booking goes.
+    // The fee stays paid by the earlier payment.
+    const booking = await db.transaction.findFirst({ where: { id: item.transactionId, clubId: club.id } });
+    if (booking) await assertBooksOpen(club.id, booking.date);
+    await db.$transaction([
+      db.transaction.deleteMany({ where: { id: item.transactionId, clubId: club.id } }),
+      db.directDebitItem.update({ where: { id: item.id }, data: { returnedAt: new Date(), transactionId: null } }),
     ]);
     return item;
   }

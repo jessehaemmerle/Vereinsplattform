@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { guarded, writer } from "@/lib/guard";
 import { zf } from "@/lib/form";
@@ -27,34 +28,56 @@ export async function acceptApplication(formData: FormData) {
     }
     await assertMemberCapacity(user.clubId);
     const { createdAt, feeCategory, sepaIban, sepaBic, sepaHolder } = app;
-    const member = await db.$transaction(async (tx) => {
-      const created = await tx.member.create({
-        data: {
-          clubId: user.clubId,
-          firstName: app.firstName,
-          lastName: app.lastName,
-          email: app.email,
-          phone: app.phone,
-          birthday: app.birthday,
-          street: app.street,
-          zip: app.zip,
-          city: app.city,
-          notes: app.message ? `Aus dem Beitrittsantrag: ${app.message}` : null,
-          status: "AKTIV",
-          joinedAt: viennaDay(),
-          fee: feeCategory?.amount ?? 0,
-          feeCategoryId: feeCategory?.id ?? null,
-        },
-      });
-      if (sepaIban && user.club.creditorId) {
-        await tx.member.update({
-          where: { id: created.id },
-          data: { sepaIban, sepaBic, sepaHolder, sepaMandateRef: mandateReference(created.id), sepaMandateDate: viennaDay(createdAt), sepaMandateOnline: true },
+    // the mandate given in the form is only valid while the club can collect at all
+    const mandateDropped = !!sepaIban && !user.club.creditorId;
+    let member;
+    try {
+      member = await db.$transaction(async (tx) => {
+        const created = await tx.member.create({
+          data: {
+            clubId: user.clubId,
+            firstName: app.firstName,
+            lastName: app.lastName,
+            email: app.email,
+            phone: app.phone,
+            birthday: app.birthday,
+            street: app.street,
+            zip: app.zip,
+            city: app.city,
+            notes:
+              [app.message && `Aus dem Beitrittsantrag: ${app.message}`, mandateDropped && `Im Antrag angegebene IBAN für Lastschrift: ${sepaIban}`]
+                .filter(Boolean)
+                .join("\n") || null,
+            status: "AKTIV",
+            joinedAt: viennaDay(),
+            fee: feeCategory?.amount ?? 0,
+            feeCategoryId: feeCategory?.id ?? null,
+          },
         });
+        if (sepaIban && user.club.creditorId) {
+          await tx.member.update({
+            where: { id: created.id },
+            data: {
+              sepaIban,
+              sepaBic,
+              sepaHolder,
+              sepaMandateRef: mandateReference(created.id),
+              sepaMandateDate: viennaDay(createdAt),
+              sepaMandateOnline: true,
+            },
+          });
+        }
+        await tx.membershipApplication.delete({ where: { id: app.id } });
+        return created;
+      });
+    } catch (e) {
+      // a second click, or the member was added by hand in the meantime
+      if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2002" || e.code === "P2025")) {
+        await flash(`${app.firstName} ${app.lastName} wurde inzwischen schon aufgenommen oder der Antrag ist nicht mehr offen.`, "error");
+        return;
       }
-      await tx.membershipApplication.delete({ where: { id: app.id } });
-      return created;
-    });
+      throw e;
+    }
     memberId = member.id;
     await logActivity({ clubId: user.clubId, userId: user.id, action: "application_accepted", detail: `${app.firstName} ${app.lastName}` });
     let note = "";
@@ -68,7 +91,10 @@ export async function acceptApplication(formData: FormData) {
       });
       note = sent ? " Willkommens-E-Mail gesendet." : " Die Willkommens-E-Mail konnte nicht gesendet werden.";
     }
-    await flash(`${app.firstName} ${app.lastName} ist jetzt Mitglied.${note}`);
+    await flash(
+      `${app.firstName} ${app.lastName} ist jetzt Mitglied.${note}${mandateDropped ? " Das Lastschrift-Mandat wurde nicht übernommen, weil keine Gläubiger-ID hinterlegt ist. Die IBAN steht in der Notiz." : ""}`,
+      mandateDropped ? "error" : "success",
+    );
   });
   revalidatePath("/mitglieder");
   redirect(memberId ? `/mitglieder/${memberId}` : "/mitglieder/antraege");

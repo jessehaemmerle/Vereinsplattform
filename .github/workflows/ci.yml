@@ -34,7 +34,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npx prisma validate
       - run: npx prisma migrate deploy
+      - name: Migrationen entsprechen dem Schema
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - run: npm run db:seed
       - run: npm run build
       - run: npx playwright install --with-deps chromium
@@ -43,5 +46,6 @@ jobs:
           cp -r .next/static .next/standalone/.next/static
           cp -r public .next/standalone/public
           node .next/standalone/server.js &
-          npx wait-on -t 60000 http://localhost:3000/api/health
+          for i in $(seq 1 60); do curl -fs http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          curl -fs http://localhost:3000/api/health >/dev/null
           npm run test:e2e

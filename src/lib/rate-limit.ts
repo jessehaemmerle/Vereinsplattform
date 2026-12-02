@@ -25,6 +25,12 @@ export function resetRateLimit(key: string) {
   buckets.delete(key);
 }
 
+/** Takes one hit back, for an attempt that was counted before its outcome was known and turned out fine. */
+export function releaseRateLimit(key: string) {
+  const bucket = buckets.get(key);
+  if (bucket && bucket.count > 0) bucket.count--;
+}
+
 /** True while the key is over its limit, without counting another hit. */
 export function isLimited(key: string, limit: number) {
   const bucket = buckets.get(key);

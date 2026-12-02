@@ -136,7 +136,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                 {can(user.role, "fees:write") && (
                   <ActionButton
                     action={toggleFee}
-                    fields={{ id: member.id }}
+                    fields={{ id: member.id, want: paid ? "revert" : "pay" }}
                     variant={paid ? "ghost" : "primary"}
                     size="md"
                     confirm={paid ? "Zahlung zurücknehmen? Die automatische Buchung wird gelöscht." : undefined}

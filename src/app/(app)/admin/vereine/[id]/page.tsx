@@ -1,3 +1,4 @@
+import { activityLabel } from "@/lib/activity-labels";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -222,7 +223,7 @@ export default async function ClubAdminPage({ params }: { params: Promise<{ id: 
               {activity.map((a) => (
                 <li key={a.id} className="flex justify-between gap-4 py-2">
                   <span>
-                    {a.user?.name ?? "–"}: {a.action}
+                    {a.user?.name ?? "–"} {activityLabel(a.action)}
                     {a.detail ? ` – ${a.detail}` : ""}
                   </span>
                   <span className="text-muted shrink-0">{formatDateTime(a.createdAt)}</span>

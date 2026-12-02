@@ -156,3 +156,20 @@ Methode: Code-Review entlang der Einstiegspunkte, mechanische Prüfung aller Ser
 - **Push (Web Push, VAPID):** Der private Schlüssel liegt AES-256-GCM-verschlüsselt mit `APP_SECRET` in der Datenbank. Push-Adressen werden nur akzeptiert, wenn sie per https auf die Push-Dienste von Google, Mozilla, Apple oder Microsoft zeigen. Sonst könnte ein angemeldeter Benutzer den Server interne Adressen aufrufen lassen (SSRF). Höchstens 10 Geräte je Person, ungültige Abos werden bei 404/410 gelöscht. Benachrichtigungen enthalten nur Titel, Datum und Ort; Rundschreiben selbst bleiben in der E-Mail. Der Service Worker öffnet bei Klick nur Pfade der eigenen Seite. Die CSP erlaubt dafür `worker-src 'self'` und `manifest-src 'self'`.
 - **Abhängigkeit `web-push`:** auf 3.6.7 (Januar 2024, Maintainer von Mozilla) festgelegt. Die erst seit Kurzem verfügbare 4.0.0 wurde bewusst nicht übernommen.
 - **Datensicherung:** Der Dienst `backup` erstellt jede Nacht Dump und Datei-Archiv, spielt den Dump in eine Prüf-Datenbank ein und hält Prüfsummen fest. Die Kopie an einen zweiten Ort (rclone, empfohlen mit `crypt`) liest ihre Zugangsdaten aus `docker/backup/rclone/rclone.conf`, die in `.gitignore` steht. Die App liest nur `status.json` (Volume schreibgeschützt eingebunden) und warnt die Plattform-Admins bei fehlender oder fehlgeschlagener Sicherung.
+
+## Nachtrag: Code-Prüfung durch fünf unabhängige Prüfer
+
+Fünf Prüfer haben den gesamten Code nach Sicherheit, Rechten, Buchhaltung, Zuverlässigkeit und Codequalität durchgesehen. Sie fanden keine kritische Lücke und keinen Weg von einem Verein in die Daten eines anderen. Behoben wurde:
+
+- **Sperre nach der Rechnungsprüfung:** Sie galt bisher nur im Kassabuch. Jetzt prüfen auch Rechnungen (bezahlt, offen, Storno), Beiträge, Kontoauszug, Lastschrift, Terminkosten und der Anfangsbestand, ob das Jahr schon geprüft ist. Gesperrt sind das geprüfte Jahr und alle Jahre davor.
+- **Ausgetretene Mitglieder:** Wer auf „ausgetreten“ gesetzt wird, verliert sofort Sitzungen, Push-Abos und künftige Dienste und kann sich nicht mehr anmelden oder ein neues Passwort setzen.
+- **Anmeldung:** Gezählt werden nur noch Fehlversuche (je Adresse und IP, je Adresse, je IP). Eine richtige Anmeldung wird nicht mehr durch fremde Fehlversuche derselben IP gebremst. IPv6-Adressen zählen als /64-Netz.
+- **Keine Auskunft über Konten:** „Passwort vergessen“, „Zugang anfordern“ und das Beitrittsformular antworten gleich schnell und gleich lautend, ob es die Adresse gibt oder nicht. Der Versand läuft nach der Antwort.
+- **Weiterleitungen:** Alle Rücksprung-Ziele aus Formularen laufen durch `safePath` (nur Pfade der eigenen Seite).
+- **CSV-Export:** Jede Zelle, die mit `=`, `+`, `-`, `@`, Tabulator oder Zeilenumbruch beginnt, wird entschärft, damit eine Tabellenkalkulation sie nicht als Formel ausführt.
+- **Rechte:** Terminkosten darf nur setzen, wer auch buchen darf (`finance:write`). Eine Beförderung zu einer Vorstandsrolle prüft die Lizenzgrenze und wird protokolliert. Der Dokument-Download prüft das Modul.
+- **Beispiel-Passwort:** Mit dem Passwort aus `.env.example` legt die App in Produktion keinen Plattform-Admin an.
+- **Datensicherung:** Die Kopie an den zweiten Ort löscht dort nichts mehr, was am Server fehlt (`rclone copy` statt `sync`). Die Wiederherstellung spielt die Datenbank in einem Stück ein und nennt bei einem Abbruch den Befehl zum Zurückholen.
+- **Aufräumen:** Abgelaufene Sitzungen und verbrauchte Einmal-Links werden täglich gelöscht.
+
+Bewusst offen und mit dem Betreiber zu entscheiden: strengerer Schutz von Vereins-Admins gegeneinander (derzeit Benachrichtigung per E-Mail) und eine Ausnahme von der Anmeldesperre für bekannte Geräte.

@@ -44,6 +44,12 @@ export function PushToggle() {
         return reg.pushManager.getSubscription();
       })();
       const sub = await Promise.race([check, timeout]);
+      // The browser's subscription may belong to someone who used this device before, or the server may have
+      // dropped it: storing it again binds it to the person signed in now, so "on" really means on.
+      if (sub) {
+        const saved = await savePushSubscription(sub.toJSON(), navigator.userAgent).catch(() => ({ error: "x" }));
+        if ("error" in saved) return setState("off");
+      }
       setState(sub ? "on" : "off");
     })().catch(() => setState("unsupported"));
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);

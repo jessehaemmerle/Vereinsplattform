@@ -13,12 +13,20 @@ export type Totals = {
 };
 
 /**
+ * Rounds half away from zero. Math.round rounds -0.5 up to 0, so a cancellation (the same lines with a minus)
+ * could differ from its original by one cent; with this, negated input always gives exactly negated output.
+ */
+export function roundCents(value: number) {
+  return Math.sign(value) * Math.round(Math.abs(value));
+}
+
+/**
  * Line net = round(quantity × unit price); VAT is computed per tax rate on the summed net
  * (as required for the per-rate breakdown of § 11 UStG). Without VAT liability every rate is 0.
  */
 export function computeTotals(items: CalcItem[], taxMode: TaxMode): Totals {
   const taxable = taxMode === "STEUERPFLICHTIG";
-  const lines = items.map((i) => Math.round(i.quantity * i.unitCents));
+  const lines = items.map((i) => roundCents(i.quantity * i.unitCents));
   const byRate = new Map<number, number>();
   items.forEach((i, idx) => {
     const rate = taxable ? i.taxRate : 0;
@@ -26,7 +34,7 @@ export function computeTotals(items: CalcItem[], taxMode: TaxMode): Totals {
   });
   const groups = [...byRate.entries()]
     .sort((a, b) => b[0] - a[0])
-    .map(([rate, netCents]) => ({ rate, netCents, taxCents: Math.round((netCents * rate) / 100) }));
+    .map(([rate, netCents]) => ({ rate, netCents, taxCents: roundCents((netCents * rate) / 100) }));
   const netCents = lines.reduce((a, b) => a + b, 0);
   const taxCents = groups.reduce((a, g) => a + g.taxCents, 0);
   return { lines, groups, netCents, taxCents, grossCents: netCents + taxCents };

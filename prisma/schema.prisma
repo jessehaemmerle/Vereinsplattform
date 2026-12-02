@@ -239,6 +239,7 @@ model Session {
   createdAt          DateTime @default(now())
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 model Token {
@@ -250,6 +251,9 @@ model Token {
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime     @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Member {
@@ -360,6 +364,8 @@ model Note {
   pinned    Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([clubId, createdAt])
 }
 
 model Document {
@@ -375,6 +381,8 @@ model Document {
   description      String?
   visibleToMembers Boolean  @default(false)
   createdAt        DateTime @default(now())
+
+  @@index([clubId, createdAt])
 }
 
 model EmailTemplate {
@@ -384,6 +392,8 @@ model EmailTemplate {
   name    String
   subject String
   body    String
+
+  @@index([clubId])
 }
 
 model EmailLog {
@@ -394,6 +404,8 @@ model EmailLog {
   recipients Int
   failed     Int      @default(0)
   sentAt     DateTime @default(now())
+
+  @@index([clubId, sentAt])
 }
 
 model LicensePlan {
@@ -435,6 +447,8 @@ model License {
   club          Club?          @relation(fields: [clubId], references: [id], onDelete: SetNull)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+
+  @@index([clubId, createdAt])
 }
 
 model LicenseEvent {
@@ -761,20 +775,22 @@ model DirectDebitRun {
 }
 
 model DirectDebitItem {
-  id          String         @id @default(cuid())
-  runId       String
-  run         DirectDebitRun @relation(fields: [runId], references: [id], onDelete: Cascade)
-  memberId    String?
-  invoiceId   String?
-  name        String
-  iban        String
-  bic         String?
-  mandateRef  String
-  mandateDate DateTime       @db.Date
-  sequence    SequenceType
-  amountCents Int
-  endToEndId  String
-  returnedAt  DateTime?
+  id            String         @id @default(cuid())
+  runId         String
+  run           DirectDebitRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  memberId      String?
+  invoiceId     String?
+  name          String
+  iban          String
+  bic           String?
+  mandateRef    String
+  mandateDate   DateTime       @db.Date
+  sequence      SequenceType
+  amountCents   Int
+  endToEndId    String
+  returnedAt    DateTime?
+  /// set when the collection could not settle a fee (already paid, member deleted) and was booked as plain income
+  transactionId String?
 
   @@index([mandateRef])
   @@index([memberId])
@@ -947,6 +963,7 @@ model AuditCheck {
   checkedAt     DateTime        @default(now())
 
   @@unique([auditId, transactionId])
+  @@index([transactionId])
 }
 
 /// Planned income or expense of one category in one year

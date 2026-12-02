@@ -1,10 +1,10 @@
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { apiUser, forbidden } from "@/lib/api-auth";
-import { yearRange } from "@/lib/audit";
+import { yearRange } from "@/lib/format";
 import { budgetTotals, compareBudget } from "@/lib/budget";
 import { formatDateTime, formatEur, viennaYear } from "@/lib/format";
-import { renderReport, type Section } from "@/lib/pdf";
+import { pdfResponse, renderReport, type Section } from "@/lib/pdf";
 import { clubPdfBrand } from "@/lib/pdf-brand";
 
 /** Budget as PDF, e.g. for the general meeting (Budgetvorschau or plan-actual comparison). */
@@ -54,7 +54,5 @@ export async function GET(req: NextRequest) {
     sections: [section("EINNAHME", "Einnahmen", totals.income), section("AUSGABE", "Ausgaben", totals.expense)],
     brand: await clubPdfBrand(user.club),
   });
-  return new Response(Buffer.from(pdf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="budget-${year}.pdf"`, "Cache-Control": "private, no-store" },
-  });
+  return pdfResponse(pdf, `budget-${year}.pdf`);
 }

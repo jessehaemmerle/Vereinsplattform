@@ -10,6 +10,11 @@ export async function ensureDefaultAdmin() {
     console.warn("[bootstrap] DEFAULT_ADMIN_PASSWORD muss mindestens 12 Zeichen haben – Standard-Admin wird nicht angelegt.");
     return;
   }
+  // the value from .env.example is public: with it anyone could sign in as platform admin
+  if (/^bitte-aendern/i.test(password) && process.env.NODE_ENV === "production") {
+    console.error("[bootstrap] DEFAULT_ADMIN_PASSWORD ist noch der Beispielwert – Standard-Admin wird nicht angelegt. Bitte ein eigenes Passwort setzen.");
+    return;
+  }
   const name = process.env.DEFAULT_ADMIN_NAME?.trim() || "Plattform-Admin";
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) {

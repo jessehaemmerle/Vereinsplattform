@@ -6,7 +6,7 @@ import { Prisma, type Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { guarded, writer } from "@/lib/guard";
 import { getActiveSession, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
-import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form";
+import { formObject, fromZod, handleError, zf, type FormState, parseAmount } from "@/lib/form";
 import { assertUserCapacity } from "@/lib/license";
 import { deleteStoredFile, storeImage } from "@/lib/storage";
 import { buildTheme, HEX_PATTERN } from "@/lib/color";
@@ -33,7 +33,7 @@ const clubSchema = z.object({
       .nullable(),
   ),
   bankName: zf.optText(100),
-  openingBalance: z.preprocess((v) => (typeof v === "string" ? Number(v.replace(/\s/g, "").replace(",", ".")) : v), z.number({ error: "Keine Zahl" })),
+  openingBalance: z.preprocess((v) => (typeof v === "string" ? parseAmount(v) : v), z.number({ error: "Kein gültiger Betrag" })),
 });
 
 export async function updateClub(_: FormState, formData: FormData): Promise<FormState> {
@@ -41,6 +41,15 @@ export async function updateClub(_: FormState, formData: FormData): Promise<Form
     const user = await writer("club:manage");
     const parsed = clubSchema.safeParse(formObject(formData));
     if (!parsed.success) return fromZod(parsed.error);
+    // the opening balance is part of every year's figures: once a year is audited it stays as it is
+    if (
+      parsed.data.openingBalance !== Number(user.club.openingBalance) &&
+      (await db.audit.findFirst({ where: { clubId: user.clubId, completedAt: { not: null } } }))
+    )
+      return {
+        error: "Der Anfangsbestand lässt sich nicht mehr ändern, weil ein Jahr von den Rechnungsprüfern abgeschlossen ist.",
+        fieldErrors: { openingBalance: "Gesperrt" },
+      };
     await db.club.update({ where: { id: user.clubId }, data: parsed.data });
     await logActivity({ clubId: user.clubId, userId: user.id, action: "settings_updated" });
     revalidatePath("/", "layout");
@@ -167,7 +176,10 @@ export async function changeRole(formData: FormData) {
       await flash(`Zugang von ${target.name} entfernt.`);
       return;
     }
+    // a member login that becomes a board login counts against the license like an invited one
+    if (target.role === "MITGLIED" && role !== "MITGLIED") await assertUserCapacity(user.clubId);
     await db.$transaction([db.user.update({ where: { id }, data: { role } }), db.session.deleteMany({ where: { userId: id } })]);
+    await logActivity({ clubId: user.clubId, userId: user.id, action: "role_changed", detail: `${target.name}: ${ROLE_LABELS[role]}` });
     await flash(role === "MITGLIED" ? `${target.name} hat nur noch Zugang zum Mitgliederbereich.` : `${target.name} ist jetzt ${ROLE_LABELS[role]}.`);
   });
   revalidatePath("/einstellungen");
