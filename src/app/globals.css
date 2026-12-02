@@ -199,20 +199,3 @@ table,
   padding: 0 0.35em;
   font-size: 0.85em;
 }
-
-/* Landing page: the club name in the address bar slides in when the club changes */
-@keyframes addr {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .animate-\[addr_500ms_ease-out\] {
-    animation: none;
-  }
-}
