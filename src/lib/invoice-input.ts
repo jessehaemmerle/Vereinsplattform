@@ -1,18 +1,9 @@
 import { z } from "zod";
-import { formObject, zf } from "@/lib/form";
+import { formObject, zf, parseAmount } from "@/lib/form";
 import { TAX_RATES } from "@/lib/invoice-calc";
 
-const money = (v: unknown) =>
-  typeof v === "string"
-    ? Math.round(
-        Number(
-          v
-            .replace(/\s/g, "")
-            .replace(/\./g, (m, o, s: string) => (s.includes(",") ? "" : m))
-            .replace(",", "."),
-        ) * 100,
-      )
-    : v;
+/** Price in cents from "1.500,00", "12,50" … (see parseAmount). */
+const money = (v: unknown) => (typeof v === "string" ? Math.round(parseAmount(v) * 100) : v);
 
 const itemSchema = z.object({
   description: zf.text("Beschreibung", 500),

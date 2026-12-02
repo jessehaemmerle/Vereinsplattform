@@ -3,17 +3,15 @@ import { db } from "@/lib/db";
 
 /** Signs a member up for a shift if a place is free. Returns an error text or null. */
 export async function signUp(shiftId: string, memberId: string) {
-  const shift = await db.shift.findUnique({ where: { id: shiftId }, include: { _count: { select: { signups: true } } } });
-  if (!shift) return "Dienst nicht gefunden.";
-  if (shift._count.signups >= shift.slots) return "Dieser Dienst ist schon voll besetzt.";
-  const created = await db.shiftSignup.upsert({ where: { shiftId_memberId: { shiftId, memberId } }, create: { shiftId, memberId }, update: {} });
-  // two people taking the last place at the same moment: the later one steps back
-  const taken = await db.shiftSignup.findMany({ where: { shiftId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } });
-  if (taken.findIndex((s) => s.id === created.id) >= shift.slots) {
-    await db.shiftSignup.delete({ where: { id: created.id } });
-    return "Dieser Dienst ist gerade voll geworden.";
-  }
-  return null;
+  return db.$transaction(async (tx) => {
+    // lock the shift row: two people taking the last place at the same moment are handled one after the other
+    const rows = await tx.$queryRaw<{ slots: number }[]>`SELECT "slots" FROM "Shift" WHERE "id" = ${shiftId} FOR UPDATE`;
+    if (!rows.length) return "Dienst nicht gefunden.";
+    if (await tx.shiftSignup.findUnique({ where: { shiftId_memberId: { shiftId, memberId } } })) return null;
+    if ((await tx.shiftSignup.count({ where: { shiftId } })) >= rows[0].slots) return "Dieser Dienst ist schon voll besetzt.";
+    await tx.shiftSignup.create({ data: { shiftId, memberId } });
+    return null;
+  });
 }
 
 const HOUR = 3_600_000;
@@ -63,7 +61,11 @@ export async function sendShiftReminders(now = new Date()) {
   const { clubUrl } = await import("@/lib/hosts");
   const { pushToMembers, safePush } = await import("@/lib/push");
   const shifts = await db.shift.findMany({
-    where: { reminderSentAt: null, startsAt: { gt: now, lt: new Date(now.getTime() + REMINDER_WINDOW_MS) }, club: { features: { has: "DIENSTPLAENE" } } },
+    where: {
+      reminderSentAt: null,
+      startsAt: { gt: now, lt: new Date(now.getTime() + REMINDER_WINDOW_MS) },
+      club: { features: { has: "DIENSTPLAENE" } },
+    },
     include: { club: true, event: true, signups: { include: { member: { include: { user: { select: { emailNotifications: true } } } } } } },
   });
   let mails = 0;

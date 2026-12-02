@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { staff } from "@/lib/guard";
+import { can } from "@/lib/permissions";
 import { toDateTimeInput } from "@/lib/format";
 import { groupOptions } from "@/lib/groups";
 import { PageHeader } from "@/components/ui/misc";
@@ -45,6 +46,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           groupId: event.groupId,
         }}
         groups={await groupOptions(user.club)}
+        canCost={can(user.role, "finance:write") && user.club.modules.includes("FINANZEN")}
       />
     </>
   );

@@ -10,6 +10,7 @@ function stamp(date: Date) {
 function escape(value: string) {
   return value
     .replace(/\\/g, "\\\\")
+    .replace(/\r\n?/g, "\n") // text areas send CRLF; a bare CR inside a line breaks the feed
     .replace(/\n/g, "\\n")
     .replace(/[,;]/g, (c) => `\\${c}`);
 }

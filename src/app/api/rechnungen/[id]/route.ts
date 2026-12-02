@@ -4,6 +4,7 @@ import { apiUser } from "@/lib/api-auth";
 import { getTenant } from "@/lib/tenant";
 import { platformIssuer, snapshotOf } from "@/lib/invoices";
 import { renderInvoicePdf } from "@/lib/invoice-pdf";
+import { pdfResponse } from "@/lib/pdf";
 
 /**
  * Invoice PDF. Platform admin (admin host): every platform invoice. Club (own host, finance:read):
@@ -37,7 +38,5 @@ export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) 
 
   const pdf = await renderInvoicePdf(invoice, snapshot);
   const name = invoice.number ?? `Entwurf-${invoice.id.slice(-6)}`;
-  return new Response(Buffer.from(pdf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${name}.pdf"`, "Cache-Control": "private, no-store" },
-  });
+  return pdfResponse(pdf, `${name}.pdf`, "inline");
 }

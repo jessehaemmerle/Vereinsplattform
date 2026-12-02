@@ -6,7 +6,7 @@ import { Prisma, type ClubFeature } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { writer, guarded } from "@/lib/guard";
-import { fromZod, handleError, formObject, zf, type FormState } from "@/lib/form";
+import { fromZod, handleError, formObject, safePath, zf, type FormState } from "@/lib/form";
 import { assertMemberCapacity } from "@/lib/license";
 import { parseMemberCsv } from "@/lib/member-csv";
 import { logActivity } from "@/lib/activity";
@@ -16,7 +16,7 @@ import { issueToken } from "@/lib/tokens";
 import { clubUrl } from "@/lib/hosts";
 import { mailBrand } from "@/lib/branding";
 import { viennaDay } from "@/lib/format";
-import { bookFeePayment, markPaid, unmarkPaid } from "@/lib/invoices";
+import { bookFeePayment, markPaid, revertFeePayment } from "@/lib/invoices";
 import { canStartNextFeeYear, currentFeeYear, startedEarly } from "@/lib/fee-year";
 import { mandateReference } from "@/lib/sepa";
 import { memberSchema } from "./schema";
@@ -90,6 +90,24 @@ export async function saveMember(memberId: string | null, _: FormState, formData
       });
       await syncGroups(user.club, memberId, formData);
       await logActivity({ clubId: user.clubId, userId: user.id, action: "member_updated", detail: `${data.firstName} ${data.lastName}` });
+      // The login address changed from the board's side: tell the old address, so nobody can quietly take over a member login.
+      if (emailChanged && existing.user?.passwordHash) {
+        await trySendMail({
+          to: existing.email,
+          subject: `Deine Anmelde-Adresse beim ${user.club.name} wurde geändert`,
+          text: `Hallo ${existing.firstName},\n\n${user.name} hat deine E-Mail-Adresse beim ${user.club.name} auf ${data.email} geändert. Mit der neuen Adresse meldest du dich ab jetzt an.\n\nWenn das nicht stimmt, melde dich bitte beim Vorstand${user.club.email ? ` (${user.club.email})` : ""}.`,
+          brand: mailBrand(user.club),
+        });
+      }
+      if (data.status === "AUSGETRETEN" && existing.status !== "AUSGETRETEN") {
+        // leaving ends the member area at once and frees the helper places the person still held
+        await db.$transaction([
+          db.shiftSignup.deleteMany({ where: { memberId, shift: { startsAt: { gt: new Date() } } } }),
+          ...(existing.user?.role === "MITGLIED"
+            ? [db.session.deleteMany({ where: { userId: existing.user.id } }), db.pushSubscription.deleteMany({ where: { userId: existing.user.id } })]
+            : []),
+        ]);
+      }
       if (data.status === "AUSGETRETEN") {
         const loans = await db.loan.findMany({ where: { memberId, returnedAt: null }, include: { item: true } });
         openLoans = loans.map((l) => l.item.name + (l.item.identifier ? ` Nr. ${l.item.identifier}` : ""));
@@ -141,17 +159,16 @@ export async function toggleFee(formData: FormData) {
     if (!member) return;
     const year = currentFeeYear(user.club);
     const issuer = { kind: "club" as const, club: user.club };
-    if (member.feePaidYear === year) {
-      // paid via a fee invoice: reopen the invoice, which also reverts the fee
-      const booking = await db.transaction.findFirst({
-        where: { clubId: user.clubId, memberId: id, feeYear: year, invoice: { status: "PAID" } },
-        select: { invoiceId: true },
-      });
-      if (booking?.invoiceId) await unmarkPaid(issuer, booking.invoiceId);
-      await db.$transaction([
-        db.member.update({ where: { id }, data: { feePaidYear: null } }),
-        db.transaction.deleteMany({ where: { clubId: user.clubId, memberId: id, feeYear: year } }),
-      ]);
+    const paid = member.feePaidYear === year;
+    // the button says what it does; if the fee changed since the page was loaded (bank import, a colleague), nothing happens
+    const want = formData.get("want");
+    if ((want === "pay" && paid) || (want === "revert" && !paid)) {
+      await flash(paid ? `Der Beitrag ${year} wurde inzwischen schon verbucht.` : `Der Beitrag ${year} ist bereits offen.`, "error");
+      return;
+    }
+    if (paid) {
+      // also reopens a fee invoice that was paid with it
+      await revertFeePayment(issuer, id, year);
       await flash(`Beitrag ${year} für ${member.firstName} ${member.lastName} wieder auf offen gesetzt.`);
     } else {
       // an open fee invoice is settled together with the fee
@@ -166,7 +183,7 @@ export async function toggleFee(formData: FormData) {
   });
   revalidatePath("/mitglieder");
   revalidatePath("/finanzen");
-  redirect(back.startsWith("/") ? back : `/mitglieder/${id}`);
+  redirect(safePath(back, `/mitglieder/${id}`));
 }
 
 /**
@@ -189,7 +206,7 @@ export async function startFeeYear(formData: FormData) {
     await flash(`Beitragsjahr ${year + 1} begonnen. Alle Beiträge stehen für ${year + 1} auf offen, die Zahlungen von ${year} bleiben erhalten.`);
   });
   revalidatePath("/", "layout");
-  redirect(back.startsWith("/") ? back : "/mitglieder");
+  redirect(safePath(back, "/mitglieder"));
 }
 
 /** Undoes an early start, as long as nothing was paid or invoiced for the new year yet. */
@@ -215,7 +232,7 @@ export async function revertFeeYear(formData: FormData) {
     await flash(`Zurück auf das Beitragsjahr ${year - 1}.`);
   });
   revalidatePath("/", "layout");
-  redirect(back.startsWith("/") ? back : "/mitglieder");
+  redirect(safePath(back, "/mitglieder"));
 }
 
 export async function importMembers(_: FormState, formData: FormData): Promise<FormState> {

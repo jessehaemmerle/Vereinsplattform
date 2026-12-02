@@ -11,7 +11,7 @@ Jeder Zugang hat genau eine Rolle. Sie legt fest, welche Bereiche jemand sieht u
 |---|---|
 | **Vereins-Admin** | alles, auch Vereinsdaten, Erscheinungsbild, Zugänge, Zwei-Faktor-Pflicht und Rechnungseinstellungen |
 | **Kassier** | Finanzen, Mitgliedsbeiträge und Rechnungen bearbeiten; alles andere ansehen |
-| **Schriftführer** | Mitglieder, Termine, Notizen, Dokumente und Rundschreiben bearbeiten; Finanzen ansehen |
+| **Schriftführer** | Mitglieder, Inventar, Termine, Notizen, Versammlungen, Dokumente und Rundschreiben bearbeiten; Finanzen ansehen |
 | **Vorstand** | alles ansehen, nichts ändern |
 | **Rechnungsprüfer** | Finanzen, Rechnungen, Mitglieder, Protokolle und Dokumente ansehen; die [Rechnungsprüfung](/rechnungspruefung) durchführen und den Prüfbericht erstellen |
 | **Mitglied** | nur den eigenen [Mitgliederbereich](/mitgliederbereich) |

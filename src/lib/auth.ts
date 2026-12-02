@@ -90,6 +90,8 @@ const loadSession = cache(async () => {
 
   const valid = tenant.kind === "admin" ? base.isPlatformAdmin : tenant.kind === "club" ? !!tenant.club && base.clubId === tenant.club.id : false;
   if (!valid) return null;
+  // a member who has left the club loses the member area at once, also with a session opened before
+  if (base.role === "MITGLIED" && base.member?.status === "AUSGETRETEN") return null;
   const user = {
     ...base,
     impersonating: null as null | { until: Date },
@@ -177,8 +179,4 @@ export async function requirePlatformAdmin() {
 export function homeFor(user: { isPlatformAdmin: boolean; clubId: string | null; role: Role }) {
   if (!user.clubId) return user.isPlatformAdmin ? "/admin" : "/login";
   return user.role === "MITGLIED" ? "/mein-bereich" : "/dashboard";
-}
-
-export function userCan(user: { role: Role } | null, permission: Permission) {
-  return !!user && can(user.role, permission);
 }

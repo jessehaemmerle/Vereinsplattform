@@ -1,11 +1,12 @@
 "use server";
 
-import { headers } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { formObject, fromZod, zf, type FormState } from "@/lib/form";
 import { checkFormToken } from "@/lib/form-token";
 import { rateLimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 import { getTenant } from "@/lib/tenant";
 import { hasFeature } from "@/lib/features";
 import { bicField, ibanField } from "@/lib/sepa";
@@ -48,9 +49,7 @@ export async function submitApplication(_: FormState, formData: FormData): Promi
   if (!club || !hasFeature(club, "BEITRITT")) return { error: "Dieser Verein nimmt keine Online-Anträge an." };
   // bots fill hidden fields and submit instantly; answer like a success so they learn nothing
   if (String(formData.get("website") ?? "") !== "" || !checkFormToken(String(formData.get("t") ?? ""))) return ok;
-  const h = await headers();
-  const ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",").pop()?.trim() ?? "local";
-  if (!rateLimit(`join:${ip}`, 5, 60 * 60_000)) return { error: "Zu viele Anträge von deiner Verbindung. Bitte versuche es später erneut." };
+  if (!rateLimit(`join:${await clientIp()}`, 5, 60 * 60_000)) return { error: "Zu viele Anträge von deiner Verbindung. Bitte versuche es später erneut." };
 
   const parsed = schema.safeParse({ sepaConsent: "false", ...formObject(formData) });
   if (!parsed.success) return fromZod(parsed.error);
@@ -63,34 +62,55 @@ export async function submitApplication(_: FormState, formData: FormData): Promi
   const [pending, duplicate, member] = await Promise.all([
     db.membershipApplication.count({ where: { clubId: club.id } }),
     db.membershipApplication.findFirst({ where: { clubId: club.id, email: data.email } }),
-    db.member.findFirst({ where: { clubId: club.id, email: data.email } }),
+    // someone who left may apply again like anybody else
+    db.member.findFirst({ where: { clubId: club.id, email: data.email, status: { not: "AUSGETRETEN" } } }),
   ]);
-  if (member) return { error: "Mit dieser E-Mail-Adresse bist du bereits Mitglied. Melde dich gern direkt beim Vorstand." };
+  const brand = mailBrand(club);
+  // The name goes into a mail to an address nobody has confirmed yet: letters only, so it cannot carry a link.
+  const greeting = data.firstName
+    .replace(/[^\p{L}\p{M}' -]/gu, "")
+    .trim()
+    .slice(0, 40);
+  const hello = greeting ? `Hallo ${greeting},` : "Hallo,";
+  if (member) {
+    // Same answer as for a new applicant: the form must not reveal who is a member. The person learns it by mail.
+    after(() =>
+      trySendMail({
+        to: data.email,
+        subject: `Dein Beitrittsantrag beim ${club.name}`,
+        text: `${hello}\n\nfür diese E-Mail-Adresse wurde ein Antrag auf Mitgliedschaft beim ${club.name} gestellt. Du bist dort aber bereits als Mitglied eingetragen, deshalb haben wir keinen neuen Antrag angelegt.\n\nFalls du das nicht warst, kannst du diese E-Mail ignorieren.`,
+        replyTo: club.email,
+        brand,
+      }),
+    );
+    return ok;
+  }
   if (duplicate) return ok;
   if (pending >= MAX_PENDING_APPLICATIONS) return { error: "Gerade können keine Anträge angenommen werden. Bitte wende dich direkt an den Verein." };
 
   await db.membershipApplication.create({ data: { ...data, clubId: club.id, feeCategoryId: category?.id ?? null } });
   await logActivity({ clubId: club.id, action: "application_received", detail: `${data.firstName} ${data.lastName}` });
 
-  const brand = mailBrand(club);
-  await trySendMail({
-    to: data.email,
-    subject: `Dein Beitrittsantrag beim ${club.name}`,
-    text: `Hallo ${data.firstName},\n\nvielen Dank für deinen Antrag auf Mitgliedschaft beim ${club.name}. Der Vorstand sieht ihn sich an und meldet sich bei dir.\n\nFalls du den Antrag nicht gestellt hast, kannst du diese E-Mail ignorieren. Dann wird er vom Vorstand gelöscht.`,
-    replyTo: club.email,
-    brand,
-  });
-  const board = await db.user.findMany({
-    where: { clubId: club.id, role: { in: ["ADMIN", "SCHRIFTFUEHRER"] }, emailNotifications: true, passwordHash: { not: null } },
-    select: { email: true },
-  });
-  for (const u of board) {
+  after(async () => {
     await trySendMail({
-      to: u.email,
-      subject: `Neuer Beitrittsantrag: ${data.firstName} ${data.lastName}`,
-      text: `${data.firstName} ${data.lastName} möchte Mitglied werden.\n\nAntrag ansehen und annehmen:\n${clubUrl(club.slug, "/mitglieder/antraege")}`,
+      to: data.email,
+      subject: `Dein Beitrittsantrag beim ${club.name}`,
+      text: `${hello}\n\nvielen Dank für deinen Antrag auf Mitgliedschaft beim ${club.name}. Der Vorstand sieht ihn sich an und meldet sich bei dir.\n\nFalls du den Antrag nicht gestellt hast, kannst du diese E-Mail ignorieren. Dann wird er vom Vorstand gelöscht.`,
+      replyTo: club.email,
       brand,
     });
-  }
+    const board = await db.user.findMany({
+      where: { clubId: club.id, role: { in: ["ADMIN", "SCHRIFTFUEHRER"] }, emailNotifications: true, passwordHash: { not: null } },
+      select: { email: true },
+    });
+    for (const u of board) {
+      await trySendMail({
+        to: u.email,
+        subject: `Neuer Beitrittsantrag: ${data.firstName} ${data.lastName}`,
+        text: `${data.firstName} ${data.lastName} möchte Mitglied werden.\n\nAntrag ansehen und annehmen:\n${clubUrl(club.slug, "/mitglieder/antraege")}`,
+        brand,
+      });
+    }
+  });
   return ok;
 }

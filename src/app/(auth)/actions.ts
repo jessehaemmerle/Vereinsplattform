@@ -1,30 +1,32 @@
 "use server";
 
-import { headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { User } from "@prisma/client";
+import type { Club, User } from "@prisma/client";
 import { db } from "@/lib/db";
-import { createSession, destroySession, getActiveSession, getCurrentUser, hashPassword, homeFor, requireUser, usablePasskeys, verifyPassword } from "@/lib/auth";
-import { fromZod, zf, type FormState } from "@/lib/form";
-import { rateLimit, resetRateLimit } from "@/lib/rate-limit";
+import {
+  createSession,
+  destroySession,
+  getActiveSession,
+  getCurrentUser,
+  hashPassword,
+  homeFor,
+  requireUser,
+  usablePasskeys,
+  verifyPassword,
+} from "@/lib/auth";
+import { fromZod, zf, type FormState, safePath } from "@/lib/form";
+import { rateLimit, releaseRateLimit, resetRateLimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 import { findValidToken, issueToken } from "@/lib/tokens";
-import { sendMail } from "@/lib/mail";
+import { trySendMail } from "@/lib/mail";
 import { mailBrand } from "@/lib/branding";
 import { adminUrl, clubUrl } from "@/lib/hosts";
 import { getTenant } from "@/lib/tenant";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
 import { oneTimePasswordExpired } from "@/lib/initial-password";
-
-/** Same-site path only: no "//host", no backslash tricks, no whitespace. */
-const SAFE_PATH = /^\/(?![\/\\])[^\\\s]*$/;
-
-async function clientIp() {
-  const h = await headers();
-  // X-Real-IP is set by Caddy from the TCP peer; the last X-Forwarded-For entry is the one added by our own proxy
-  return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",").pop()?.trim() ?? "local";
-}
 
 /** A login belongs to exactly one host: its club's subdomain, or the admin host for platform admins. */
 async function belongsHere(user: Pick<User, "clubId" | "isPlatformAdmin">) {
@@ -38,22 +40,31 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
   const parsed = z.object({ email: zf.email(), password: z.string().min(1, "Passwort fehlt") }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fromZod(parsed.error);
   const { email, password } = parsed.data;
-  const limitKey = `login:${await clientIp()}:${email}`;
-  // per IP+address, plus a per-address cap that cannot be bypassed by changing IPs
-  if (!rateLimit(limitKey, 8) || !rateLimit(`login-mail:${email}`, 30, 60 * 60_000)) {
-    return { error: "Zu viele Anmeldeversuche. Bitte warte 15 Minuten." };
-  }
+  const ip = await clientIp();
+  // Only failed attempts count. Per IP and address; per address across IPs (guessing from many machines);
+  // per IP across addresses (trying one password on many accounts). Every attempt is counted before the
+  // password is checked and taken back on success: counting afterwards would let a burst of parallel
+  // requests all pass the check while the slow hash comparison is still running.
+  const limits: [string, number, number][] = [
+    [`login:${ip}:${email}`, 8, 15 * 60_000],
+    [`login-mail:${email}`, 30, 60 * 60_000],
+    [`login-ip:${ip}`, 60, 15 * 60_000],
+  ];
+  const allowed = limits.map(([key, limit, windowMs]) => rateLimit(key, limit, windowMs));
+  if (allowed.includes(false)) return { error: "Zu viele Anmeldeversuche. Bitte warte 15 Minuten." };
   const user = await db.user.findUnique({ where: { email }, include: { member: true } });
   const valid = await verifyPassword(password, user?.passwordHash ?? null);
   // same message for "wrong password" and "account of another club" – no information about other tenants
   if (!user || !valid || !(await belongsHere(user))) return { error: "E-Mail oder Passwort stimmen nicht." };
   if (user.role === "MITGLIED" && user.member?.status === "AUSGETRETEN") return { error: "Dieser Mitgliedszugang ist nicht mehr aktiv." };
   if (oneTimePasswordExpired(user)) return { error: "Dieses Einmal-Passwort ist abgelaufen. Bitte beim Plattform-Betreiber ein neues anfordern." };
-  resetRateLimit(limitKey); // only failed attempts count
+  resetRateLimit(limits[0][0]);
+  releaseRateLimit(limits[1][0]);
+  releaseRateLimit(limits[2][0]);
   // the one-time password has been used: no longer shown in the admin console
   if (user.oneTimePasswordEnc) await db.user.update({ where: { id: user.id }, data: { oneTimePasswordEnc: null } });
   const next = formData.get("next");
-  const target = typeof next === "string" && SAFE_PATH.test(next) ? next : homeFor(user);
+  const target = safePath(next, homeFor(user));
   if (user.totpEnabledAt || (await usablePasskeys(user.id)) > 0) {
     await createSession(user.id, { mfaPending: true });
     redirect(`/login/mfa?next=${encodeURIComponent(target)}`);
@@ -75,20 +86,24 @@ export async function requestPasswordReset(_: FormState, formData: FormData): Pr
   const parsed = z.object({ email: zf.email() }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fromZod(parsed.error);
   const ok = { ok: "Wenn ein Zugang mit dieser Adresse existiert, ist ein Link zum Zurücksetzen unterwegs. Er ist zwei Stunden gültig." };
-  if (!rateLimit(`reset:${await clientIp()}`, 5)) return ok;
+  // per caller and per address: nobody can flood someone else's inbox with reset mails
+  if (!rateLimit(`reset:${await clientIp()}`, 5) || !rateLimit(`reset-mail:${parsed.data.email}`, 3, 60 * 60_000)) return ok;
   const tenant = await getTenant();
   const user = await db.user.findUnique({ where: { email: parsed.data.email } });
-  if (user && (await belongsHere(user))) {
+  const here = !!user && (await belongsHere(user));
+  // After the response: the answer then takes the same time whether the address exists or not.
+  after(async () => {
+    if (!user || !here) return;
     const token = await issueToken(user.id, "PASSWORD_RESET");
     const club = tenant.kind === "club" ? tenant.club : null;
     const link = club ? clubUrl(club.slug, `/passwort/${token}`) : adminUrl(`/passwort/${token}`);
-    await sendMail({
+    await trySendMail({
       to: user.email,
       subject: "Passwort zurücksetzen",
       text: `Hallo ${user.name},\n\nüber diesen Link legst du ein neues Passwort fest:\n${link}\n\nDer Link ist zwei Stunden gültig. Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren.`,
       brand: club ? mailBrand(club) : null,
-    }).catch((e) => console.error(e));
-  }
+    });
+  });
   return ok;
 }
 
@@ -100,6 +115,9 @@ export async function setPassword(_: FormState, formData: FormData): Promise<For
   if (!parsed.success) return fromZod(parsed.error);
   const token = await findValidToken(parsed.data.token);
   if (!token || !(await belongsHere(token.user))) return { error: "Dieser Link ist abgelaufen oder wurde schon verwendet. Fordere einen neuen an." };
+  // someone who left the club must not get back in through a reset link
+  if (token.user.role === "MITGLIED" && (await db.member.findFirst({ where: { userId: token.userId, status: "AUSGETRETEN" }, select: { id: true } })))
+    return { error: "Dieser Mitgliedszugang ist nicht mehr aktiv." };
   await db.$transaction([
     db.user.update({
       where: { id: token.userId },
@@ -129,12 +147,17 @@ export async function requestMemberAccess(_: FormState, formData: FormData): Pro
   if (tenant.kind !== "club" || !tenant.club) return { error: "Bitte öffne die Seite über die Adresse deines Vereins." };
   if (!rateLimit(`member-access:${await clientIp()}`, 5)) return ok;
   const club = tenant.club;
+  // After the response: the answer then takes the same time whether the address belongs to a member or not.
+  after(() => sendMemberAccess(club, parsed.data.email).catch((e) => console.error("[auth] Zugangsanforderung fehlgeschlagen", e)));
+  return ok;
+}
 
+async function sendMemberAccess(club: Club, email: string) {
   const member = await db.member.findFirst({
-    where: { clubId: club.id, email: parsed.data.email, status: { not: "AUSGETRETEN" } },
+    where: { clubId: club.id, email: email, status: { not: "AUSGETRETEN" } },
     include: { user: true },
   });
-  if (!member) return ok;
+  if (!member) return;
 
   let user = member.user;
   if (!user) {
@@ -142,7 +165,7 @@ export async function requestMemberAccess(_: FormState, formData: FormData): Pro
     if (existing) {
       // Address already has a login (e.g. a board account). Never issue a token for it here – "Passwort vergessen" covers that.
       if (existing.clubId === member.clubId) await db.member.update({ where: { id: member.id }, data: { userId: existing.id } });
-      return ok;
+      return;
     }
     user = await db.user.create({
       data: {
@@ -155,16 +178,15 @@ export async function requestMemberAccess(_: FormState, formData: FormData): Pro
     });
   }
   // only first-time activation of a plain member login, and only to the login's own address
-  if (user.role !== "MITGLIED" || user.passwordHash || user.email !== member.email) return ok;
+  if (user.role !== "MITGLIED" || user.passwordHash || user.email !== member.email) return;
   const token = await issueToken(user.id, "MEMBER_ACTIVATION");
-  await sendMail({
+  await trySendMail({
     to: user.email,
     subject: `Dein Zugang beim ${club.name}`,
     text: `Hallo ${member.firstName},\n\nüber diesen Link legst du dein Passwort für den Mitgliederbereich des ${club.name} fest:\n${clubUrl(club.slug, `/passwort/${token}`)}\n\nDer Link ist drei Tage gültig.`,
     brand: mailBrand(club),
-  }).catch((e) => console.error(e));
+  });
   await logActivity({ clubId: member.clubId, userId: user.id, action: "member_access_requested" });
-  return ok;
 }
 
 /** First login with a one-time password: the person replaces it with their own. */

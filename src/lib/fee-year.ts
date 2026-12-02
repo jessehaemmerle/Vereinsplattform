@@ -17,3 +17,13 @@ export function canStartNextFeeYear(club: { feeYear: number | null }, today = ne
 export function startedEarly(club: { feeYear: number | null }, today = new Date()) {
   return currentFeeYear(club, today) > viennaYear(today);
 }
+
+/** Members who owe a fee at all: not left, fee above zero. */
+export function feeDueWhere(clubId: string) {
+  return { clubId, status: { not: "AUSGETRETEN" as const }, fee: { gt: 0 } };
+}
+
+/** Members whose fee for the year is still open (Prisma where-clause, used by lists, mails, the dashboard and the bank import). */
+export function openFeeWhere(clubId: string, year: number) {
+  return { ...feeDueWhere(clubId), OR: [{ feePaidYear: null }, { feePaidYear: { not: year } }] };
+}

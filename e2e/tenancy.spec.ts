@@ -78,7 +78,7 @@ test("Super-Admin loggt sich als Verein ein und kehrt zurück", async ({ page })
   // the ticket is single use
   await page.getByRole("button", { name: "Zurück zur Plattform" }).click();
   await page.waitForURL(/admin\.localhost.*\/admin\/vereine\//);
-  await expect(page.getByText("impersonation_started").first()).toBeVisible(); // logged in the club's activity
+  await expect(page.getByText("hat sich als Plattform-Admin angemeldet").first()).toBeVisible(); // logged in the club's activity
 });
 
 test("Paket, Lizenz aus Paket, Verlängerung mit Verlauf", async ({ page }) => {

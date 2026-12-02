@@ -9,10 +9,12 @@ Nach der Anmeldung landet der Vorstand auf der **Übersicht**. Sie zeigt auf ein
 
 ## Was du siehst
 
+- **Zu erledigen:** was auf jemanden im Vorstand wartet, zum Beispiel offene Beitrittsanträge, Rückfragen der Rechnungsprüfer oder Dienste mit freien Helferplätzen. Der Abschnitt erscheint nur, wenn es etwas gibt.
 - **Kassastand** mit Einnahmen und Ausgaben des laufenden Jahres. **Zum Kassabuch** öffnet die [Finanzen](/kassabuch).
 - **Mitglieder** und wie viele **Beiträge** im laufenden Jahr noch offen sind.
 - **Nächste Termine** aus dem Bereich [Termine](/termine-und-kalender).
 - **Geburtstage** der nächsten 30 Tage.
+- **Jubiläen** der nächsten 60 Tage, wenn der Verein [Jubiläen und Ehrungen](/jubilaeen-und-ehrungen) eingeschaltet hat.
 - **Zuletzt passiert:** wer zuletzt was geändert hat, zum Beispiel ein Mitglied angelegt oder eine Buchung erfasst.
 
 Was du nicht sehen darfst, zeigt die Übersicht auch nicht – sie richtet sich nach deiner [Rolle](/rollen-und-rechte).

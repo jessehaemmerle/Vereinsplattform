@@ -7,8 +7,8 @@ Der Dienst `backup` in `docker-compose.yml` sichert jede Nacht die Datenbank und
 1. **Sicherung:** Der Dienst schreibt einen Datenbank-Dump (`pg_dump`) und ein Archiv aller Dateien in einen neuen Ordner unter `daily/`. Das passiert um `BACKUP_HOUR_UTC` (Standard 2 Uhr UTC, also 3 Uhr Wiener Winterzeit).
 2. **Wiederherstellungsprobe:** Der Dump wird in eine leere Prüf-Datenbank eingespielt und mit der echten Datenbank verglichen (Tabellen, Vereine). Schlägt die Probe fehl, gilt die Sicherung als fehlgeschlagen.
 3. **Prüfsummen:** `SHA256SUMS` hält fest, dass die Dateien später unverändert sind.
-4. **Aufbewahrung:** Es bleiben die letzten 14 täglichen, 8 wöchentlichen (Sonntag) und 12 monatlichen (Monatserster) Sicherungen erhalten. Wöchentliche und monatliche Sicherungen sind Hardlinks und brauchen keinen zusätzlichen Platz.
-5. **Kopie an einen zweiten Ort:** Diese Kopie wird nur gemacht, wenn sie eingerichtet ist (siehe unten).
+4. **Aufbewahrung:** Es bleiben die letzten 14 täglichen, 8 wöchentlichen und 12 monatlichen Sicherungen erhalten. Die erste gelungene Sicherung einer Woche wird zur wöchentlichen, die erste eines Monats zur monatlichen. Fällt also die Sicherung am Sonntag aus, übernimmt die vom Montag. Wöchentliche und monatliche Sicherungen sind Hardlinks und brauchen keinen zusätzlichen Platz.
+5. **Kopie an einen zweiten Ort:** Diese Kopie wird nur gemacht, wenn sie eingerichtet ist (siehe unten). Der Dienst kopiert dorthin nur dazu und löscht dort nichts, was am Server fehlt. Ist der Ordner am Server einmal leer oder beschädigt, bleibt die Kopie also vollständig. Alte Sicherungen werden am zweiten Ort nach Alter entfernt (14 Tage, 8 Wochen, 12 Monate).
 6. **Status:** `status.json` hält das Ergebnis fest. Die Plattform-Verwaltung zeigt es oben auf der Seite „Vereine“ an. Fehlt eine Sicherung oder schlägt sie fehl, bekommen alle Plattform-Admins höchstens einmal am Tag eine E-Mail.
 
 Die erste Sicherung läuft zwei Minuten nach dem ersten Start des Dienstes. Eine Sicherung sofort startest du mit:
@@ -72,6 +72,14 @@ docker compose start app
 ```
 
 `restore.sh` prüft zuerst die Prüfsummen und fragt dann nach. Vor dem Einspielen sichert es den aktuellen Stand als `daily/<Zeitpunkt>_vor-wiederherstellung`. So lässt sich auch eine versehentliche Wiederherstellung rückgängig machen.
+
+Die Datenbank wird dabei zuerst geleert und dann in einem Stück eingespielt. Das klappt auch, wenn die laufende Datenbank schon Tabellen aus einer neueren Version hat. Bricht das Einspielen ab, ist die Datenbank leer, und `restore.sh` zeigt den Befehl, mit dem du den Stand von vorhin zurückholst:
+
+```bash
+docker compose exec -e CONFIRM=yes backup sh /scripts/restore.sh <Zeitpunkt>_vor-wiederherstellung
+```
+
+Spielst du eine Sicherung aus einer älteren Version ein, bringt die App die Datenbank beim nächsten Start von selbst auf den aktuellen Stand.
 
 **Nach einem Totalausfall des Servers:** Richte den neuen Server nach `docs/deployment.md` ein und starte ihn mit derselben `.env`. Dasselbe `APP_SECRET` ist nötig, sonst funktionieren Zwei-Faktor-Codes und Einmal-Passwörter nicht mehr. Hole dann die letzte Sicherung zurück, zum Beispiel mit `docker compose exec backup rclone copy storagebox:daily/<Name> /backups/daily/<Name>`, und stelle sie wie oben wieder her.
 

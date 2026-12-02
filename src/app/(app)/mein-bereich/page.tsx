@@ -50,7 +50,7 @@ export default async function MemberAreaPage() {
             event: { public: true, ...visibleEventsFor(club, member.id) },
           },
           orderBy: [{ startsAt: "asc" }, { title: "asc" }],
-          take: 40,
+          take: 200,
           include: { event: { select: { title: true } }, signups: { select: { memberId: true } } },
         })
       : [],

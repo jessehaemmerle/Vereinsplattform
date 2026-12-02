@@ -1,4 +1,5 @@
 import { staff } from "@/lib/guard";
+import { can } from "@/lib/permissions";
 import { groupOptions } from "@/lib/groups";
 import { PageHeader } from "@/components/ui/misc";
 import { EventForm } from "../event-form";
@@ -11,7 +12,11 @@ export default async function NewEventPage() {
   return (
     <>
       <PageHeader title="Termin anlegen" />
-      <EventForm action={saveEvent.bind(null, null)} groups={await groupOptions(user.club)} />
+      <EventForm
+        action={saveEvent.bind(null, null)}
+        groups={await groupOptions(user.club)}
+        canCost={can(user.role, "finance:write") && user.club.modules.includes("FINANZEN")}
+      />
     </>
   );
 }

@@ -50,9 +50,14 @@ export async function bookDirectDebit(formData: FormData) {
   await guarded(async () => {
     const user = await debitWriter();
     try {
-      const run = await bookDebitRun(user.club, id);
+      const { run, extra } = await bookDebitRun(user.club, id);
       await logActivity({ clubId: user.clubId, userId: user.id, action: "direct_debit_booked", detail: run.msgId });
-      await flash("Verbucht: Die Beiträge gelten als bezahlt und stehen im Kassabuch.");
+      if (extra.length)
+        await flash(
+          `Verbucht. Achtung: Bei ${extra.join(", ")} war der Beitrag schon anders bezahlt (oder das Mitglied gelöscht). Der Einzug steht als eigene Einnahme im Kassabuch – bitte prüfen und zurückzahlen.`,
+          "error",
+        );
+      else await flash("Verbucht: Die Beiträge gelten als bezahlt und stehen im Kassabuch.");
     } catch (e) {
       if (!(e instanceof InvoiceError)) throw e;
       await flash(e.message, "error");

@@ -26,7 +26,7 @@ test("Vereins-Admin: Mitglied anlegen, Beitrag buchen, Finanzen prüfen", async 
   await page.getByLabel("E-Mail").fill(email);
   await page.getByLabel("Jahresbeitrag (EUR)").fill("viel");
   await page.getByRole("button", { name: "Mitglied anlegen" }).click();
-  await expect(page.getByText("Mitgliedsbeitrag ist keine Zahl")).toBeVisible();
+  await expect(page.getByText("Mitgliedsbeitrag ist kein gültiger Betrag")).toBeVisible();
   await expect(page.getByLabel("Vorname")).toHaveValue("Erika"); // input survives validation errors
   await page.getByLabel("Jahresbeitrag (EUR)").fill("33,50");
   await page.getByRole("button", { name: "Mitglied anlegen" }).click();

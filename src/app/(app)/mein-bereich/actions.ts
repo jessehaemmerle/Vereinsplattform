@@ -127,7 +127,8 @@ export async function toggleShift(formData: FormData) {
     if (error) await flash(error, "error");
     else {
       await logActivity({ clubId: user.clubId, userId: user.id, action: "shift_joined", detail: `${shift.event.title}: ${shift.title}` });
-      await flash(`Danke! Du bist für „${shift.title}“ eingetragen. Am Vortag bekommst du eine Erinnerung.`);
+      // the reminder for this shift may already have gone out
+      await flash(`Danke! Du bist für „${shift.title}“ eingetragen.${shift.reminderSentAt ? "" : " Am Vortag bekommst du eine Erinnerung."}`);
     }
   }
   revalidatePath("/mein-bereich");

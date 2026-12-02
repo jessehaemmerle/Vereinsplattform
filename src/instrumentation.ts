@@ -40,6 +40,17 @@ export async function register() {
     setInterval(run, 3_600_000).unref();
   }
 
+  // Expired sessions and used-up links: once a day.
+  {
+    const { cleanupExpired } = await import("@/lib/cleanup");
+    const run = () =>
+      cleanupExpired()
+        .then((n) => n && console.info(`[cleanup] ${n} abgelaufene Sitzungen und Links entfernt`))
+        .catch((e) => console.error("[cleanup] fehlgeschlagen", e));
+    setTimeout(run, 180_000).unref();
+    setInterval(run, 24 * 3_600_000).unref();
+  }
+
   // Missing or failed backups: e-mail to the platform admins (at most once a day).
   if (process.env.BACKUP_STATUS_FILE) {
     const { checkBackups } = await import("@/lib/backup-status");

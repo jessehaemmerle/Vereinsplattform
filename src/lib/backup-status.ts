@@ -56,8 +56,9 @@ export async function checkBackups(now = new Date()) {
   const health = backupHealth(await readBackupStatus(), !!process.env.BACKUP_STATUS_FILE, now);
   if (health.state === "ok" || health.state === "unconfigured") return;
   // a fresh installation gets a day to make its first backup
+  // (no club yet = brand new: the backup container has not even had time for its first run)
   const firstStart = await db.club.findFirst({ orderBy: { createdAt: "asc" }, select: { createdAt: true } });
-  if (health.state === "missing" && firstStart && now.getTime() - firstStart.createdAt.getTime() < STALE_AFTER_MS) return;
+  if (health.state === "missing" && (!firstStart || now.getTime() - firstStart.createdAt.getTime() < STALE_AFTER_MS)) return;
   const settings = await db.platformSettings.upsert({ where: { id: "default" }, create: { id: "default" }, update: {} });
   if (settings.backupAlertAt && now.getTime() - settings.backupAlertAt.getTime() < 20 * 3_600_000) return;
   const admins = await db.user.findMany({ where: { isPlatformAdmin: true }, select: { email: true } });

@@ -1,95 +1,28 @@
+import { activityLabel } from "@/lib/activity-labels";
 import Link from "next/link";
 import { Cake, Medal } from "lucide-react";
 import { db } from "@/lib/db";
-import { currentFeeYear } from "@/lib/fee-year";
+import { currentFeeYear, openFeeWhere } from "@/lib/fee-year";
 import { requirePermission } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { activeLicense } from "@/lib/license";
-import { balance } from "@/lib/finance";
-import { formatDate, formatDateTime, formatEur, ageOn, daysFromNow, viennaDay, viennaYear } from "@/lib/format";
+import { formatDate, formatDateTime, formatEur, daysFromNow, viennaDay, viennaYear, yearRange } from "@/lib/format";
 import { Notice, PageHeader, Panel } from "@/components/ui/misc";
 import { hasFeature } from "@/lib/features";
-import { jubileeLabel, upcomingJubilees } from "@/lib/jubilees";
+import { anniversary, jubileeLabel, upcomingJubilees } from "@/lib/jubilees";
 
 export const metadata = { title: "Übersicht" };
 
-const ACTIONS: Record<string, string> = {
-  login: "hat sich angemeldet",
-  branding_updated: "hat das Erscheinungsbild geändert",
-  impersonation_started: "hat sich als Plattform-Admin angemeldet",
-  slug_changed: "hat die Adresse des Vereins geändert",
-  member_created: "hat ein Mitglied angelegt",
-  member_updated: "hat ein Mitglied geändert",
-  member_deleted: "hat ein Mitglied gelöscht",
-  members_imported: "hat Mitglieder importiert",
-  fee_toggled: "hat einen Beitrag verbucht",
-  fee_year_started: "hat ein neues Beitragsjahr begonnen",
-  fee_year_reverted: "hat das Beitragsjahr zurückgesetzt",
-  fee_category_saved: "hat eine Beitragskategorie gespeichert",
-  fee_category_deleted: "hat eine Beitragskategorie gelöscht",
-  event_response: "hat auf einen Termin geantwortet",
-  attendance_recorded: "hat die Anwesenheit erfasst",
-  item_created: "hat einen Gegenstand ins Inventar aufgenommen",
-  item_updated: "hat einen Gegenstand im Inventar geändert",
-  item_deleted: "hat einen Gegenstand aus dem Inventar gelöscht",
-  item_lent: "hat etwas verliehen",
-  item_returned: "hat etwas zurückgenommen",
-  meeting_created: "hat eine Versammlung angelegt",
-  meeting_updated: "hat eine Versammlung geändert",
-  meeting_deleted: "hat eine Versammlung gelöscht",
-  meeting_invited: "hat zu einer Versammlung eingeladen",
-  resolution_added: "hat einen Beschluss festgehalten",
-  invoice_auto_reminded: "hat automatisch an eine Zahlung erinnert",
-  mandate_granted: "hat ein Lastschrift-Mandat erteilt",
-  mandate_revoked: "hat ein Lastschrift-Mandat widerrufen",
-  direct_debit_created: "hat eine Lastschrift erstellt",
-  direct_debit_booked: "hat eine Lastschrift verbucht",
-  direct_debit_returned: "hat eine Rücklastschrift erfasst",
-  direct_debit_item_removed: "hat einen Einzug aus einer Lastschrift entfernt",
-  statement_imported: "hat einen Kontoauszug importiert",
-  statement_applied: "hat Zahlungen aus dem Kontoauszug übernommen",
-  fee_invoices_created: "hat Beitragsrechnungen erstellt",
-  initial_password_changed: "hat das Einmal-Passwort durch ein eigenes ersetzt",
-  one_time_password_created: "hat ein Einmal-Passwort vergeben",
-  transaction_created: "hat eine Buchung erfasst",
-  transaction_updated: "hat eine Buchung geändert",
-  transaction_deleted: "hat eine Buchung gelöscht",
-  event_created: "hat einen Termin angelegt",
-  event_updated: "hat einen Termin geändert",
-  event_deleted: "hat einen Termin gelöscht",
-  document_uploaded: "hat ein Dokument hochgeladen",
-  circular_sent: "hat ein Rundschreiben gesendet",
-  member_access_requested: "hat einen Mitgliederzugang angefordert",
-  settings_updated: "hat Vereinsdaten geändert",
-  user_invited: "hat einen Zugang angelegt",
-  application_received: "hat online die Mitgliedschaft beantragt",
-  application_accepted: "hat einen Beitrittsantrag angenommen",
-  application_rejected: "hat einen Beitrittsantrag abgelehnt",
-  group_saved: "hat eine Gruppe gespeichert",
-  group_members_saved: "hat die Mitglieder einer Gruppe geändert",
-  group_deleted: "hat eine Gruppe gelöscht",
-  shift_created: "hat einen Dienst angelegt",
-  shift_deleted: "hat einen Dienst gelöscht",
-  shift_joined: "hat sich für einen Dienst eingetragen",
-  shift_left: "hat sich aus einem Dienst ausgetragen",
-  honor_added: "hat eine Ehrung eingetragen",
-  audit_query: "hat eine Rückfrage zur Rechnungsprüfung gestellt",
-  audit_answer: "hat eine Rückfrage der Rechnungsprüfer beantwortet",
-  audit_completed: "hat die Rechnungsprüfung abgeschlossen",
-  audit_reopened: "hat die Rechnungsprüfung wieder geöffnet",
-  budget_saved: "hat das Budget geändert",
-};
-
-function upcomingBirthdays(members: { id: string; firstName: string; lastName: string; birthday: Date | null }[], days = 30) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+/** Birthdays within the next days, by Vienna's calendar (not the server's time zone); 29 February counts on the 28th. */
+function upcomingBirthdays<M extends { birthday: Date | null }>(members: M[], days = 30) {
+  const today = viennaDay();
+  const year = today.getUTCFullYear();
   return members
-    .filter((m) => m.birthday)
+    .filter((m): m is M & { birthday: Date } => !!m.birthday)
     .map((m) => {
-      const b = m.birthday!;
-      let next = new Date(today.getFullYear(), b.getUTCMonth(), b.getUTCDate());
-      if (next < today) next = new Date(today.getFullYear() + 1, b.getUTCMonth(), b.getUTCDate());
-      return { ...m, next, turns: ageOn(b, next) };
+      const thisYear = anniversary(m.birthday, year);
+      const next = thisYear < today ? anniversary(m.birthday, year + 1) : thisYear;
+      return { ...m, next, turns: next.getUTCFullYear() - m.birthday.getUTCFullYear() };
     })
     .filter((m) => (m.next.getTime() - today.getTime()) / 86_400_000 <= days)
     .sort((a, b) => a.next.getTime() - b.next.getTime());
@@ -106,60 +39,51 @@ export default async function DashboardPage() {
   const mods = new Set(user.club.modules);
   const showFinance = mods.has("FINANZEN") && can(user.role, "finance:read");
 
-  const [license, memberCounts, unpaid, events, txs, birthdays, activity] = await Promise.all([
+  // income and expenses follow the calendar year; only the fees follow the fee year (which may start early)
+  const calYear = viennaYear();
+  const club = user.club;
+  const sumsBy = (where: object) => db.transaction.groupBy({ by: ["type"], where: { clubId, ...where }, _sum: { amount: true } });
+  const [license, memberCounts, unpaid, events, allSums, yearSums, members, activity, applications, queries, openAudit, thinShifts] = await Promise.all([
     activeLicense(clubId),
     db.member.groupBy({ by: ["status"], where: { clubId }, _count: true }),
-    db.member.aggregate({
-      where: { clubId, status: { not: "AUSGETRETEN" }, fee: { gt: 0 }, OR: [{ feePaidYear: null }, { feePaidYear: { not: year } }] },
-      _count: true,
-      _sum: { fee: true },
-    }),
+    db.member.aggregate({ where: openFeeWhere(clubId, year), _count: true, _sum: { fee: true } }),
     mods.has("EVENTS") ? db.event.findMany({ where: { clubId, startsAt: { gte: new Date() } }, orderBy: { startsAt: "asc" }, take: 5 }) : [],
-    showFinance ? db.transaction.findMany({ where: { clubId }, select: { type: true, amount: true, date: true, category: true } }) : [],
+    // sums straight from the database instead of loading every booking of the club
+    showFinance ? sumsBy({}) : [],
+    showFinance ? sumsBy({ date: yearRange(calYear) }) : [],
     db.member.findMany({
-      where: { clubId, status: { not: "AUSGETRETEN" }, birthday: { not: null } },
-      select: { id: true, firstName: true, lastName: true, birthday: true },
+      where: { clubId, status: { not: "AUSGETRETEN" }, OR: [{ birthday: { not: null } }, { joinedAt: { not: null } }] },
+      select: { id: true, firstName: true, lastName: true, birthday: true, joinedAt: true },
     }),
-    db.activity.findMany({ where: { clubId, action: { not: "login" } }, orderBy: { createdAt: "desc" }, take: 8, include: { user: true } }),
-  ]);
-  const counts = Object.fromEntries(memberCounts.map((c) => [c.status, c._count]));
-  const activeMembers = (counts.AKTIV ?? 0) + (counts.PASSIV ?? 0) + (counts.EHRENMITGLIED ?? 0);
-  const cash = balance(txs, user.club.openingBalance);
-  const thisYear = txs.filter((t) => t.date.getUTCFullYear() === year);
-  const income = balance(
-    thisYear.filter((t) => t.type === "EINNAHME"),
-    0,
-  );
-  const expense = Math.abs(
-    balance(
-      thisYear.filter((t) => t.type === "AUSGABE"),
-      0,
-    ),
-  ); // abs avoids "-€ 0,00"
-  const bdays = upcomingBirthdays(birthdays);
-
-  // things waiting for someone on the board
-  const club = user.club;
-  const todo: { href: string; text: string }[] = [];
-  const [applications, queries, openAudit, thinShifts, jubileeMembers] = await Promise.all([
+    db.activity.findMany({
+      where: { clubId, action: { not: "login" } },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      include: { user: { select: { name: true } } },
+    }),
     hasFeature(club, "BEITRITT") ? db.membershipApplication.count({ where: { clubId } }) : 0,
     showFinance && can(user.role, "finance:write")
       ? db.auditCheck.findMany({ where: { audit: { clubId, completedAt: null }, state: "QUERY", answer: null }, select: { audit: { select: { year: true } } } })
       : [],
-    mods.has("FINANZEN") && can(user.role, "audit:write") ? db.audit.findUnique({ where: { clubId_year: { clubId, year: viennaYear() - 1 } } }) : null,
+    mods.has("FINANZEN") && can(user.role, "audit:write") ? db.audit.findUnique({ where: { clubId_year: { clubId, year: calYear - 1 } } }) : null,
     hasFeature(club, "DIENSTPLAENE") && mods.has("EVENTS") && can(user.role, "events:write")
       ? db.shift.findMany({
           where: { clubId, startsAt: { gt: new Date(), lt: daysFromNow(14) } },
           select: { slots: true, eventId: true, event: { select: { title: true } }, _count: { select: { signups: true } } },
         })
       : [],
-    hasFeature(club, "EHRUNGEN")
-      ? db.member.findMany({
-          where: { clubId, status: { not: "AUSGETRETEN" } },
-          select: { id: true, firstName: true, lastName: true, birthday: true, joinedAt: true },
-        })
-      : [],
   ]);
+  const counts = Object.fromEntries(memberCounts.map((c) => [c.status, c._count]));
+  const activeMembers = (counts.AKTIV ?? 0) + (counts.PASSIV ?? 0) + (counts.EHRENMITGLIED ?? 0);
+  const cents = (sums: typeof allSums, type: "EINNAHME" | "AUSGABE") => Math.round(Number(sums.find((r) => r.type === type)?._sum.amount ?? 0) * 100);
+  const cash = (Math.round(Number(club.openingBalance) * 100) + cents(allSums, "EINNAHME") - cents(allSums, "AUSGABE")) / 100;
+  const income = cents(yearSums, "EINNAHME") / 100;
+  const expense = cents(yearSums, "AUSGABE") / 100;
+  const bdays = upcomingBirthdays(members);
+
+  // things waiting for someone on the board
+  const todo: { href: string; text: string }[] = [];
+  const jubileeMembers = hasFeature(club, "EHRUNGEN") ? members : [];
   if (applications)
     todo.push({
       href: "/mitglieder/antraege",
@@ -171,7 +95,7 @@ export default async function DashboardPage() {
       text: `${queries.length} ${queries.length === 1 ? "Rückfrage" : "Rückfragen"} der Rechnungsprüfer offen`,
     });
   if (can(user.role, "audit:write") && mods.has("FINANZEN") && !openAudit?.completedAt)
-    todo.push({ href: `/pruefung/${viennaYear() - 1}`, text: `Rechnungsprüfung ${viennaYear() - 1} ${openAudit ? "fortsetzen" : "beginnen"}` });
+    todo.push({ href: `/pruefung/${calYear - 1}`, text: `Rechnungsprüfung ${calYear - 1} ${openAudit ? "fortsetzen" : "beginnen"}` });
   const understaffed = new Map<string, { title: string; free: number }>();
   for (const s of thinShifts) {
     const free = s.slots - s._count.signups;
@@ -217,11 +141,11 @@ export default async function DashboardPage() {
           <p className="tabular mt-1 text-[44px] leading-none font-semibold tracking-[-0.02em] sm:text-[56px]">{formatEur(cash)}</p>
           <div className="mt-6 flex flex-wrap gap-x-10 gap-y-2 text-sm">
             <span>
-              <span className="opacity-75">Einnahmen {year} </span>
+              <span className="opacity-75">Einnahmen {calYear} </span>
               <strong>{formatEur(income)}</strong>
             </span>
             <span>
-              <span className="opacity-75">Ausgaben {year} </span>
+              <span className="opacity-75">Ausgaben {calYear} </span>
               <strong>{formatEur(expense)}</strong>
             </span>
             <Link href="/finanzen" className="underline-offset-4 hover:underline">
@@ -317,7 +241,7 @@ export default async function DashboardPage() {
             {activity.map((a) => (
               <li key={a.id} className="flex flex-col justify-between gap-1 py-2 sm:flex-row">
                 <span>
-                  <strong className="font-medium">{a.user?.name ?? "Jemand"}</strong> {ACTIONS[a.action] ?? a.action}
+                  <strong className="font-medium">{a.user?.name ?? "Jemand"}</strong> {activityLabel(a.action)}
                   {a.detail && <span className="text-muted"> – {a.detail}</span>}
                 </span>
                 <span className="text-muted shrink-0">{formatDateTime(a.createdAt)}</span>

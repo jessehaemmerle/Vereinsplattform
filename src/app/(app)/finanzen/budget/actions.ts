@@ -3,19 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { guarded, writer } from "@/lib/guard";
-import { handleError, type FormState } from "@/lib/form";
-import { yearRange } from "@/lib/audit";
+import { handleError, type FormState, parseAmount } from "@/lib/form";
+import { yearRange } from "@/lib/format";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
 
-const parseAmount = (v: FormDataEntryValue | null) => {
-  const text = String(v ?? "")
-    .replace(/[\s€]/g, "")
-    .replace(/\.(?=\d{3}(\D|$))/g, "")
-    .replace(",", ".");
+/** null = empty field, NaN = not an amount */
+const amountOf = (v: FormDataEntryValue | null) => {
+  const text = String(v ?? "").trim();
   if (!text) return null;
-  const n = Number(text);
-  return Number.isFinite(n) && n >= 0 && n <= 10_000_000 ? Math.round(n * 100) / 100 : NaN;
+  const n = parseAmount(text);
+  return n >= 0 && n <= 10_000_000 ? n : NaN;
 };
 
 const validYear = (y: number) => Number.isInteger(y) && y > 1990 && y < 2200;
@@ -35,7 +33,7 @@ export async function saveBudget(year: number, _: FormState, formData: FormData)
       const category = String(formData.get(`category_${i}`) ?? "")
         .trim()
         .slice(0, 80);
-      const amount = parseAmount(formData.get(`amount_${i}`));
+      const amount = amountOf(formData.get(`amount_${i}`));
       if ((type !== "EINNAHME" && type !== "AUSGABE") || !category || amount === null) continue;
       if (Number.isNaN(amount)) {
         fieldErrors[`amount_${i}`] = "Keine gültige Zahl";

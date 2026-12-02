@@ -13,6 +13,8 @@ export function RsvpButtons({ eventId, title, current, comment }: { eventId: str
   return (
     <form action={respondToEvent} className="mt-2 space-y-2" aria-label={`Antwort zu ${title}`}>
       <input type="hidden" name="eventId" value={eventId} />
+      {/* Enter in the comment field submits with the first button: this one keeps the current answer instead of "Ich komme" */}
+      {current && <button type="submit" name="status" value={current} hidden tabIndex={-1} aria-hidden />}
       <div className="flex flex-wrap gap-2">
         {OPTIONS.map((o) => (
           <button

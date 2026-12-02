@@ -87,7 +87,10 @@ export async function pushToUsers(userIds: string[], message: PushMessage) {
 /** Same for members: only those with a login receive anything. */
 export async function pushToMembers(memberIds: string[], message: PushMessage) {
   if (!memberIds.length) return { sent: 0, removed: 0 };
-  const members = await db.member.findMany({ where: { id: { in: memberIds }, userId: { not: null } }, select: { userId: true } });
+  const members = await db.member.findMany({
+    where: { id: { in: memberIds }, userId: { not: null }, status: { not: "AUSGETRETEN" } },
+    select: { userId: true },
+  });
   return pushToUsers(
     members.map((m) => m.userId!),
     message,

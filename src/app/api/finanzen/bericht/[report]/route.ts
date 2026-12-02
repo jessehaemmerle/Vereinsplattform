@@ -4,9 +4,8 @@ import { db } from "@/lib/db";
 import { apiUser, forbidden } from "@/lib/api-auth";
 import { formatDate, formatDateTime, formatEur, toNumber } from "@/lib/format";
 import { categorySums, signedCents, TX_LABELS, yearSummaries } from "@/lib/finance";
-import { renderReport, type PdfBrand, type Section } from "@/lib/pdf";
-import { buildTheme } from "@/lib/color";
-import { readStoredFile, sniffImage } from "@/lib/storage";
+import { pdfResponse, renderReport, type Section } from "@/lib/pdf";
+import { clubPdfBrand } from "@/lib/pdf-brand";
 
 const txColumns = [
   { header: "Datum", width: 64 },
@@ -28,13 +27,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ report: str
   const opening =
     s?.opening ?? (toNumber(user.club.openingBalance) * 100 + all.filter((t) => t.date.getUTCFullYear() < year).reduce((a, t) => a + signedCents(t), 0)) / 100;
   const subtitle = `${user.club.name} · erstellt am ${formatDateTime(new Date())}`;
-  const logoBytes = user.club.logoPath ? await readStoredFile(user.club.logoPath).catch(() => null) : null;
-  const logoType = logoBytes ? sniffImage(logoBytes) : null;
-  const brand: PdfBrand = {
-    name: user.club.name,
-    color: buildTheme(user.club.primaryColor, user.club.accentColor).light["--loden"],
-    logo: logoBytes && (logoType === "png" || logoType === "jpg") ? { bytes: new Uint8Array(logoBytes), type: logoType } : null,
-  };
+  const brand = await clubPdfBrand(user.club);
   const txRow = (t: (typeof all)[number]) => [
     formatDate(t.date),
     TX_LABELS[t.type],
@@ -119,7 +112,5 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ report: str
     default:
       return new Response("Unbekannter Bericht", { status: 404 });
   }
-  return new Response(Buffer.from(pdf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${filename}"`, "Cache-Control": "no-store" },
-  });
+  return pdfResponse(pdf, filename, "inline");
 }

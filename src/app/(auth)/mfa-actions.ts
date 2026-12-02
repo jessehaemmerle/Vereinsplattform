@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { generateAuthenticationOptions, verifyAuthenticationResponse, type AuthenticationResponseJSON } from "@simplewebauthn/server";
 import { db } from "@/lib/db";
+import { safePath } from "@/lib/form";
 import { completeMfa, destroySession, getPendingMfa } from "@/lib/auth";
 import { open } from "@/lib/secret-box";
 import { verifyTotp } from "@/lib/totp";
@@ -17,10 +18,9 @@ const MAX_ATTEMPTS = 5;
 /** Failed second-factor attempts per account across all login attempts (an attacker who knows the password can start new ones). */
 const ACCOUNT_LIMIT = 10;
 const accountKey = (userId: string) => `mfa-fail:${userId}`;
-const SAFE_PATH = /^\/(?![\/\\])[^\\\s]*$/;
 
 function target(next: unknown) {
-  return typeof next === "string" && SAFE_PATH.test(next) ? next : "/";
+  return safePath(next, "/");
 }
 
 /** Counts a failed attempt; after MAX_ATTEMPTS the pending session is dropped and the password is needed again. */

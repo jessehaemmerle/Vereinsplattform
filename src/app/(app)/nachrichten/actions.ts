@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { currentFeeYear } from "@/lib/fee-year";
+import { currentFeeYear, openFeeWhere } from "@/lib/fee-year";
 import { guarded, writer } from "@/lib/guard";
 import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form";
 import { fillPlaceholders, sendBulk } from "@/lib/mail";
@@ -35,7 +35,10 @@ export async function sendCircular(_: FormState, formData: FormData): Promise<Fo
       status: { in: parsed.data.statuses },
       ...(await inGroups(user.club, formData.getAll("groups").map(String))),
     };
-    if (parsed.data.onlyUnpaid) Object.assign(where, { fee: { gt: 0 }, OR: [{ feePaidYear: null }, { feePaidYear: { not: year } }] });
+    if (parsed.data.onlyUnpaid) {
+      const { OR, fee } = openFeeWhere(user.clubId, year);
+      Object.assign(where, { OR, fee });
+    }
     const members = await db.member.findMany({ where });
     if (!members.length) return { error: "Niemand entspricht der Auswahl." };
     const brand = mailBrand(user.club);
