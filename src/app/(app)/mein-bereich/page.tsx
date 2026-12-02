@@ -121,7 +121,8 @@ export default async function MemberAreaPage() {
               </ul>
             )}
             <p className="mt-5 mb-2 text-sm font-medium">In deinen Kalender übernehmen</p>
-            <CalendarSubscribe url={clubUrl(club.slug, `/api/kalender/${club.calendarToken}.ics`)} />
+            <CalendarSubscribe url={clubUrl(club.slug, `/api/kalender/${member.calendarToken}.ics`)} />
+            <p className="text-muted mt-2 text-xs">Das ist dein persönlicher Link. Bitte gib ihn nicht weiter.</p>
           </Panel>
         )}
         {withShifts && shifts.length > 0 && (

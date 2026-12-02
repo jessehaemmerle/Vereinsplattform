@@ -73,12 +73,20 @@ export async function returnDirectDebitItem(formData: FormData) {
   let runId = "";
   await guarded(async () => {
     const user = await debitWriter();
-    const item = await returnDebitItem(user.club, id);
-    if (!item) return;
+    const result = await returnDebitItem(user.club, id);
+    if (!result) return;
+    const { item, reversed, extra } = result;
     runId = item.runId;
     const booked = item.run.status === "BOOKED";
     await logActivity({ clubId: user.clubId, userId: user.id, action: booked ? "direct_debit_returned" : "direct_debit_item_removed", detail: item.name });
-    await flash(booked ? `Rücklastschrift für ${item.name} erfasst. Der Beitrag ist wieder offen.` : `${item.name} aus der Lastschrift entfernt.`);
+    if (!booked) await flash(`${item.name} aus der Lastschrift entfernt.`);
+    else if (!reversed)
+      await flash(`Rücklastschrift für ${item.name} erfasst. Im Kassabuch gab es zu diesem Einzug keine Buchung mehr, deshalb wurde nichts gegengebucht.`);
+    else if (extra)
+      await flash(
+        `Rücklastschrift für ${item.name} erfasst und als Gegenbuchung ins Kassabuch eingetragen. Der Beitrag bleibt bezahlt, weil er schon anders beglichen war.`,
+      );
+    else await flash(`Rücklastschrift für ${item.name} erfasst und als Gegenbuchung ins Kassabuch eingetragen. Der Beitrag ist wieder offen.`);
   });
   revalidatePath("/finanzen");
   redirect(runId ? `/finanzen/lastschrift/${runId}` : "/finanzen/lastschrift");

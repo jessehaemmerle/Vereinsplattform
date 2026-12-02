@@ -1,3 +1,4 @@
+import { COUNTED_MEMBERS } from "@/lib/license";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
@@ -23,7 +24,10 @@ function daysUntil(date: Date) {
 export default async function AdminPage() {
   await requirePlatformAdmin();
   const [clubs, activity] = await Promise.all([
-    db.club.findMany({ orderBy: { name: "asc" }, include: { licenses: { include: { plan: true } }, _count: { select: { members: true, users: true } } } }),
+    db.club.findMany({
+      orderBy: { name: "asc" },
+      include: { licenses: { include: { plan: true } }, _count: { select: { members: { where: COUNTED_MEMBERS }, users: true } } },
+    }),
     db.activity.groupBy({ by: ["clubId"], where: { createdAt: { gte: daysAgo(30) } }, _count: true }),
   ]);
   const act = new Map(activity.map((a) => [a.clubId, a._count]));

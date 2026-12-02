@@ -139,7 +139,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         </div>
         <Panel title="Kalender abonnieren">
           <p className="text-muted mb-3 text-sm">
-            Diesen Link in Google Kalender, Outlook oder Apple Kalender als Abo hinzufügen. Sichtbar sind alle Termine, die für Mitglieder freigegeben sind.
+            Diesen Link in Google Kalender, Outlook oder Apple Kalender als Abo hinzufügen. Sichtbar sind alle Termine, die für Mitglieder freigegeben sind. Der
+            Link ist für den Vorstand gedacht. Mitglieder finden ihren persönlichen Link in ihrem Bereich.
           </p>
           <CalendarSubscribe url={clubUrl(user.club.slug, `/api/kalender/${user.club.calendarToken}.ics`)} />
         </Panel>

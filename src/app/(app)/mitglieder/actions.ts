@@ -80,6 +80,8 @@ export async function saveMember(memberId: string | null, _: FormState, formData
       if (emailChanged && existing.user && existing.user.role !== "MITGLIED" && existing.user.id !== user.id) {
         return { error: "Diese Person hat einen Vorstandszugang. Ihre E-Mail-Adresse kann nur sie selbst ändern.", fieldErrors: { email: "Gesperrt" } };
       }
+      // someone who had left takes a place again
+      if (existing.status === "AUSGETRETEN" && data.status !== "AUSGETRETEN") await assertMemberCapacity(user.clubId);
       await db.$transaction(async (tx) => {
         await tx.member.update({ where: { id: memberId }, data });
         if (emailChanged && existing.userId) {
@@ -113,7 +115,7 @@ export async function saveMember(memberId: string | null, _: FormState, formData
         openLoans = loans.map((l) => l.item.name + (l.item.identifier ? ` Nr. ${l.item.identifier}` : ""));
       }
     } else {
-      await assertMemberCapacity(user.clubId);
+      await assertMemberCapacity(user.clubId, data.status === "AUSGETRETEN" ? 0 : 1);
       const created = await db.member.create({ data: { ...rest, clubId: user.clubId } });
       const sepa = sepaChanges(created, { sepaIban, sepaBic, sepaHolder, sepaMandateDate });
       if (Object.keys(sepa).length) await db.member.update({ where: { id: created.id }, data: sepa });
@@ -249,7 +251,7 @@ export async function importMembers(_: FormState, formData: FormData): Promise<F
       seen.add(r.email);
       return true;
     });
-    if (fresh.length) await assertMemberCapacity(user.clubId, fresh.length);
+    if (fresh.length) await assertMemberCapacity(user.clubId, fresh.filter((r) => r.status !== "AUSGETRETEN").length);
     await db.member.createMany({ data: fresh.map((r) => ({ ...r, clubId: user.clubId })), skipDuplicates: true });
     await logActivity({ clubId: user.clubId, userId: user.id, action: "members_imported", detail: `${fresh.length} importiert` });
     revalidatePath("/mitglieder");

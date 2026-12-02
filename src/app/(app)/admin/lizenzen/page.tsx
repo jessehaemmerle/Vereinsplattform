@@ -1,3 +1,4 @@
+import { COUNTED_MEMBERS } from "@/lib/license";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
@@ -20,7 +21,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
   const { filter } = await searchParams;
   const all = await db.license.findMany({
     orderBy: [{ validUntil: "asc" }, { createdAt: "desc" }],
-    include: { plan: true, club: { include: { _count: { select: { members: true } } } } },
+    include: { plan: true, club: { include: { _count: { select: { members: { where: COUNTED_MEMBERS } } } } } },
   });
   const licenses = filter === "bald" ? all.filter((l) => isLicenseActive(l) && l.validUntil && daysUntil(l.validUntil) <= 30) : all;
   const tab = (key: string | undefined, label: string) => (

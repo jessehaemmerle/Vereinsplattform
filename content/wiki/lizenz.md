@@ -19,4 +19,4 @@ Es geht nichts verloren. Ihr könnt **alles weiter ansehen und exportieren** (Mi
 
 ## Grenzen des Pakets
 
-Erlaubt euer Paket zum Beispiel 100 Mitglieder, meldet die Plattform beim 101. Mitglied oder beim Import, dass die Grenze erreicht ist. Gleiches gilt für Vorstandszugänge. Ein größeres Paket gibt es beim Plattform-Betreiber.
+Erlaubt euer Paket zum Beispiel 100 Mitglieder, meldet die Plattform beim 101. Mitglied oder beim Import, dass die Grenze erreicht ist. Ausgetretene Mitglieder zählen nicht mit. Ihr könnt sie also in der Liste behalten. Gleiches gilt für Vorstandszugänge. Ein größeres Paket gibt es beim Plattform-Betreiber.

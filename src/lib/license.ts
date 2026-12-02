@@ -27,10 +27,13 @@ export async function assertLicensed(clubId: string) {
   return license;
 }
 
+/** Members that count towards the license: everyone who has not left. Past members stay on file for free. */
+export const COUNTED_MEMBERS = { status: { not: "AUSGETRETEN" } } as const;
+
 export async function assertMemberCapacity(clubId: string, adding = 1) {
   const license = await assertLicensed(clubId);
-  if (license.maxMembers == null) return;
-  const count = await db.member.count({ where: { clubId } });
+  if (license.maxMembers == null || adding <= 0) return;
+  const count = await db.member.count({ where: { clubId, ...COUNTED_MEMBERS } });
   if (count + adding > license.maxMembers) {
     throw new LicenseError(`Die Lizenz erlaubt höchstens ${license.maxMembers} Mitglieder (aktuell ${count}).`);
   }

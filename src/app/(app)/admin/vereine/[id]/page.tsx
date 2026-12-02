@@ -1,3 +1,4 @@
+import { COUNTED_MEMBERS } from "@/lib/license";
 import { activityLabel } from "@/lib/activity-labels";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -33,7 +34,7 @@ export default async function ClubAdminPage({ params }: { params: Promise<{ id: 
     include: {
       licenses: true,
       users: { where: { role: { not: "MITGLIED" } }, orderBy: { name: "asc" }, include: { _count: { select: { passkeys: true } } } },
-      _count: { select: { members: true, transactions: true, events: true, documents: true } },
+      _count: { select: { members: { where: COUNTED_MEMBERS }, transactions: true, events: true, documents: true } },
     },
   });
   if (!club) notFound();

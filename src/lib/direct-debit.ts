@@ -2,7 +2,7 @@ import "server-only";
 import type { Club, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { formatDate, toNumber, viennaDateString, viennaDay } from "@/lib/format";
-import { bookFeePayment, InvoiceError, markPaid, revertFeePayment } from "@/lib/invoices";
+import { bookFeePayment, InvoiceError, markPaid, syncFeePaidYear } from "@/lib/invoices";
 import { buildPain008, sequenceFor } from "@/lib/sepa";
 import { mailBrand } from "@/lib/branding";
 import { sendBulk } from "@/lib/mail";
@@ -189,30 +189,58 @@ export async function bookDebitRun(club: Club, runId: string) {
   );
 }
 
-/** Rücklastschrift: the bank returned one collection – the fee is open again (and the next collection a first one). */
+/**
+ * Rücklastschrift: the bank returned one collection. The money came in and went out again, and the cash book
+ * shows exactly that: the income stays, a reversal booking of today takes it back. Nothing is deleted, so the
+ * history stays readable and a year the auditors already closed is not touched. The fee is open again (and the
+ * next collection a first one).
+ */
 export async function returnDebitItem(club: Club, itemId: string) {
   const item = await db.directDebitItem.findFirst({ where: { id: itemId, returnedAt: null, run: { clubId: club.id } }, include: { run: true } });
   if (!item) return null;
+  // "extra": this collection could not settle the fee when it was booked (it was paid another way), so the fee stays paid
+  const result = { item, reversed: false, extra: !!item.transactionId };
   if (item.run.status === "CREATED") {
     // not collected yet: simply take it out of the file
     await db.$transaction([
       db.directDebitItem.delete({ where: { id: item.id } }),
       db.directDebitRun.update({ where: { id: item.runId }, data: { count: { decrement: 1 }, totalCents: { decrement: item.amountCents } } }),
     ]);
-    return item;
+    return result;
   }
-  if (item.transactionId) {
-    // The collection did not settle a fee (it was already paid another way): only its own income booking goes.
-    // The fee stays paid by the earlier payment.
-    const booking = await db.transaction.findFirst({ where: { id: item.transactionId, clubId: club.id } });
-    if (booking) await assertBooksOpen(club.id, booking.date);
-    await db.$transaction([
-      db.transaction.deleteMany({ where: { id: item.transactionId, clubId: club.id } }),
-      db.directDebitItem.update({ where: { id: item.id }, data: { returnedAt: new Date(), transactionId: null } }),
-    ]);
-    return item;
-  }
-  if (item.memberId) await revertFeePayment({ kind: "club", club }, item.memberId, item.run.feeYear);
-  await db.directDebitItem.update({ where: { id: item.id }, data: { returnedAt: new Date() } });
-  return item;
+  const today = viennaDay();
+  await assertBooksOpen(club.id, today);
+  await db.$transaction(async (tx) => {
+    // claim it: two clicks book one reversal
+    const { count } = await tx.directDebitItem.updateMany({ where: { id: item.id, returnedAt: null }, data: { returnedAt: new Date() } });
+    if (!count) return;
+    // the booking this collection created: its own income (fee already paid another way) or the fee payment
+    const income =
+      (item.transactionId && (await tx.transaction.findFirst({ where: { id: item.transactionId, clubId: club.id } }))) ||
+      (item.invoiceId && (await tx.transaction.findFirst({ where: { clubId: club.id, invoiceId: item.invoiceId } }))) ||
+      (item.memberId && (await tx.transaction.findFirst({ where: { clubId: club.id, memberId: item.memberId, feeYear: item.run.feeYear } }))) ||
+      null;
+    if (income) {
+      result.reversed = true;
+      await tx.transaction.create({
+        data: {
+          clubId: club.id,
+          memberId: income.memberId,
+          type: "AUSGABE",
+          category: "Rücklastschrift",
+          amount: item.amountCents / 100,
+          date: today,
+          description: `Rücklastschrift ${item.run.msgId} – ${item.name} (Beitrag ${item.run.feeYear})`,
+        },
+      });
+    }
+    if (item.transactionId || !item.memberId) return;
+    if (income) {
+      // the income no longer settles the fee: a fee invoice it paid is open again and can be paid anew
+      if (income.invoiceId) await tx.invoice.updateMany({ where: { id: income.invoiceId, status: "PAID" }, data: { status: "ISSUED", paidAt: null } });
+      await tx.transaction.update({ where: { id: income.id }, data: { feeYear: null, invoiceId: null } });
+    }
+    if (await tx.member.findFirst({ where: { id: item.memberId, clubId: club.id }, select: { id: true } })) await syncFeePaidYear(tx, item.memberId);
+  });
+  return result;
 }

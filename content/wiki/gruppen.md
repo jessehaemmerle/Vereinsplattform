@@ -16,7 +16,7 @@ Gruppen lassen sich auch beim Mitglied unter **Bearbeiten → Gruppen** setzen.
 ## Was Gruppen bewirken
 
 - **Mitgliederliste**: Filter nach Gruppe, zum Beispiel für die Telefonliste der Jugend.
-- **Termine**: Beim Termin unter **Für wen** eine Gruppe wählen. Im Mitgliederbereich sehen ihn nur die Mitglieder dieser Gruppe, und die Anwesenheitsliste zeigt nur sie. Im Kalender-Abo des Vereins stehen alle Termine.
+- **Termine**: Beim Termin unter **Für wen** eine Gruppe wählen. Im Mitgliederbereich sehen ihn nur die Mitglieder dieser Gruppe, und die Anwesenheitsliste zeigt nur sie. Auch das persönliche Kalender-Abo eines Mitglieds zeigt nur die Termine seiner Gruppen. Im Kalender-Abo für den Vorstand stehen alle Termine.
 - **Rundschreiben und Einladungen**: Unter **Nur an diese Gruppen** ankreuzen, und die Nachricht geht nur an deren Mitglieder. Auf der Seite einer Gruppe führt **Rundschreiben** direkt dorthin.
 
 Wird eine Gruppe gelöscht, bleiben ihre Mitglieder erhalten, und ihre Termine gelten danach für den ganzen Verein.

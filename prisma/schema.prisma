@@ -276,6 +276,8 @@ model Member {
   function          String?
   fee               Decimal      @default(0) @db.Decimal(10, 2)
   feePaidYear       Int?
+  /// personal calendar feed: stops working when the member leaves, shows only the events of their groups
+  calendarToken     String       @unique @default(dbgenerated("gen_random_uuid()"))
   /// fee category; when set, fee follows the category amount
   feeCategoryId     String?
   feeCategory       FeeCategory? @relation(fields: [feeCategoryId], references: [id], onDelete: SetNull)
