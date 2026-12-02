@@ -60,7 +60,7 @@ export default async function DirectDebitRunPage({ params }: { params: Promise<{
       <div className="mb-5 max-w-3xl">
         <Notice tone="info">
           {booked
-            ? "Kommt ein Einzug zurück (Rücklastschrift), markiere ihn unten. Der Beitrag ist dann wieder offen."
+            ? "Kommt ein Einzug zurück (Rücklastschrift), markiere ihn unten. Das Kassabuch bekommt eine Gegenbuchung, und der Beitrag ist wieder offen."
             : "So geht es weiter: Datei herunterladen, im Online-Banking unter „Lastschrift/SEPA-Datei hochladen“ übergeben. Nach dem Einzugstag hier verbuchen."}
         </Notice>
       </div>
@@ -98,7 +98,11 @@ export default async function DirectDebitRunPage({ params }: { params: Promise<{
                   action={returnDirectDebitItem}
                   fields={{ id: i.id }}
                   variant="ghost"
-                  confirm={booked ? `Rücklastschrift für ${i.name} erfassen? Der Beitrag wird wieder offen.` : `${i.name} aus der Lastschrift entfernen?`}
+                  confirm={
+                    booked
+                      ? `Rücklastschrift für ${i.name} erfassen? Das Kassabuch bekommt eine Gegenbuchung, der Beitrag wird wieder offen.`
+                      : `${i.name} aus der Lastschrift entfernen?`
+                  }
                 >
                   {booked ? "Rücklastschrift" : "Entfernen"}
                 </ActionButton>

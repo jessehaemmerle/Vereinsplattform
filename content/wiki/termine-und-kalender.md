@@ -27,6 +27,11 @@ Bei einem Termin klickst du **Einladen**. Wähle die **Empfänger** (aktive, pas
 
 Alle Termine, die für Mitglieder sichtbar sind, gibt es als Kalender-Abo. Neue und geänderte Termine erscheinen dann von selbst im Kalender.
 
+Es gibt zwei Arten von Links:
+
+- **Persönlicher Link für Mitglieder** (unter **Mein Bereich**): zeigt die Termine des Vereins und der eigenen Gruppen. Er hört von selbst auf zu funktionieren, wenn das Mitglied austritt.
+- **Link für den Vorstand** (unter **Termine**): zeigt alle für Mitglieder sichtbaren Termine, auch die aller Gruppen.
+
 Am Handy oder Computer genügt ein Klick auf **Im Kalender abonnieren** (unter **Termine** oder **Mein Bereich**): Der Kalender fragt, ob er das Abo hinzufügen soll. Für Google Kalender gibt es einen eigenen Knopf.
 
 Klappt das nicht, geht es auch von Hand:
@@ -39,4 +44,4 @@ Klappt das nicht, geht es auch von Hand:
 
 Kalender-Apps aktualisieren Abos in Abständen von einigen Stunden – ein neuer Termin erscheint also nicht sofort.
 
-Ist der Link in falsche Hände geraten, erzeugt der Vereins-Admin unter **Einstellungen → Lizenz und Links** mit **Neuen Kalender-Link erstellen** einen neuen. Bestehende Abos funktionieren dann nicht mehr und müssen neu eingerichtet werden.
+Ist der Link für den Vorstand in falsche Hände geraten oder verlässt jemand den Vorstand, erzeugt der Vereins-Admin unter **Einstellungen → Lizenz und Links** mit **Neuen Kalender-Link erstellen** einen neuen. Bestehende Abos des Vorstands funktionieren dann nicht mehr und müssen neu eingerichtet werden. Die persönlichen Links der Mitglieder bleiben davon unberührt.

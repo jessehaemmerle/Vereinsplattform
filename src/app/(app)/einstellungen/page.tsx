@@ -178,8 +178,12 @@ export default async function SettingsPage() {
           <CopyField value={clubUrl(club.slug, "/registrieren")} />
           {club.modules.includes("EVENTS") && (
             <>
-              <p className="mt-5 mb-2 text-sm font-medium">Kalender-Abo</p>
+              <p className="mt-5 mb-2 text-sm font-medium">Kalender-Abo für den Vorstand</p>
               <CopyField value={clubUrl(club.slug, `/api/kalender/${club.calendarToken}`)} />
+              <p className="text-muted mt-2 text-xs">
+                Mitglieder haben einen persönlichen Link in ihrem Bereich, der mit dem Austritt endet. Erstelle diesen Link neu, wenn jemand den Vorstand
+                verlässt oder wenn ihn früher auch Mitglieder bekommen haben.
+              </p>
               {manage && (
                 <div className="mt-2">
                   <ActionButton action={regenerateCalendarToken} variant="ghost" confirm="Neuen Link erstellen? Bestehende Abos funktionieren dann nicht mehr.">

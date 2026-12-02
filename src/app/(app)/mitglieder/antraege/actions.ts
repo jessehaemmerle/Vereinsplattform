@@ -22,7 +22,16 @@ export async function acceptApplication(formData: FormData) {
     const user = await writer("members:write", "MITGLIEDER", "BEITRITT");
     const app = await db.membershipApplication.findFirst({ where: { id: String(formData.get("id")), clubId: user.clubId }, include: { feeCategory: true } });
     if (!app) return;
-    if (await db.member.findFirst({ where: { clubId: user.clubId, email: app.email } })) {
+    const known = await db.member.findFirst({ where: { clubId: user.clubId, email: app.email } });
+    if (known?.status === "AUSGETRETEN") {
+      // a former member applies again: the old record (history, payments) is taken up again instead of a second one
+      await flash(
+        `${known.firstName} ${known.lastName} war schon einmal Mitglied. Stelle in der Mitgliederliste den Status wieder auf „Aktiv“ und lösche dann den Antrag.`,
+        "error",
+      );
+      return;
+    }
+    if (known) {
       await flash(`Es gibt schon ein Mitglied mit ${app.email}. Lösche den Antrag oder ändere zuerst die Adresse des bestehenden Mitglieds.`, "error");
       return;
     }

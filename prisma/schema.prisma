@@ -276,6 +276,8 @@ model Member {
   function          String?
   fee               Decimal      @default(0) @db.Decimal(10, 2)
   feePaidYear       Int?
+  /// personal calendar feed: stops working when the member leaves, shows only the events of their groups
+  calendarToken     String       @unique @default(dbgenerated("gen_random_uuid()"))
   /// fee category; when set, fee follows the category amount
   feeCategoryId     String?
   feeCategory       FeeCategory? @relation(fields: [feeCategoryId], references: [id], onDelete: SetNull)
@@ -789,8 +791,10 @@ model DirectDebitItem {
   amountCents   Int
   endToEndId    String
   returnedAt    DateTime?
-  /// set when the collection could not settle a fee (already paid, member deleted) and was booked as plain income
+  /// the cash book entry this collection created when the run was booked (runs booked before 2026-12 only stored it for "extra")
   transactionId String?
+  /// the collection could not settle a fee (already paid another way, member deleted) and was booked as plain income
+  extra         Boolean        @default(false)
 
   @@index([mandateRef])
   @@index([memberId])
