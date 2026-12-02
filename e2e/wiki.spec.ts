@@ -13,7 +13,10 @@ test("Wiki: Startseite, Artikel mit Inhaltsverzeichnis, Suche", async ({ page })
   await expect(page).toHaveURL(`${WIKI}/mitglieder-importieren`);
   await expect(page.getByRole("heading", { level: 1, name: "Mitglieder importieren" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Seite Mitglieder importieren" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Hilfe-Themen" }).getByRole("link", { name: "Mitglieder importieren" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Hilfe-Themen" }).getByRole("link", { name: "Mitglieder importieren" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 
   await page.getByRole("link", { name: "Weiter Mitgliedsbeiträge" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Mitgliedsbeiträge" })).toBeVisible();
@@ -28,11 +31,19 @@ test("Wiki: Startseite, Artikel mit Inhaltsverzeichnis, Suche", async ({ page })
   expect(missing?.status()).toBe(404);
 });
 
-test("Landing-Page verlinkt die Hilfe und wechselt den Verein im Kopfbereich", async ({ page }) => {
+test("Landing-Page: Vorschau nimmt Vereinsnamen und Farbe an, Aufgaben wechseln, Hilfe ist verlinkt", async ({ page }) => {
   await page.goto(ROOT);
-  await page.getByRole("button", { name: "Sportunion" }).click();
-  await expect(page.getByRole("button", { name: "Sportunion" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("sportunion-tal", { exact: true })).toBeVisible();
+  await page.getByLabel("Euer Verein").fill("Sportunion Tal");
+  await expect(page.getByText("Vorschau: Sportunion Tal unter der Adresse sportunion-tal.")).toBeAttached();
+  await page.getByRole("button", { name: "Enzianblau" }).click();
+  await expect(page.getByRole("button", { name: "Enzianblau" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("tab", { name: "Rechnungsprüfung" }).click();
+  await expect(page.getByRole("tab", { name: "Rechnungsprüfung" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toHaveCount(1);
+  await page.getByRole("tab", { name: "Rechnungsprüfung" }).press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Obfrau und Obmann" })).toHaveAttribute("aria-selected", "true");
+
   await page.getByRole("banner").getByRole("link", { name: "Hilfe" }).click();
   await expect(page).toHaveURL(`${WIKI}/`);
 });
