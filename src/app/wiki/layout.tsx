@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function WikiLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-paper text-ink flex min-h-dvh flex-col">
+    <div className="site bg-paper text-ink flex min-h-dvh flex-col">
       <WikiHeader />
       <div className="flex-1">{children}</div>
       <SiteFooter />

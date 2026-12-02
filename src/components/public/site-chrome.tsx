@@ -16,14 +16,14 @@ export function Mark({ className = "size-7" }: { className?: string }) {
 
 export function SiteHeader() {
   return (
-    <header className="border-line/70 bg-paper/90 sticky top-0 z-30 border-b backdrop-blur">
+    <header className="border-line/60 bg-paper/80 sticky top-0 z-30 border-b backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
         <Link href={rootUrl("/")} className="text-loden flex items-center gap-2.5 font-semibold">
           <Mark />
-          <span className="text-ink text-[17px]">{platformName()}</span>
+          <span className="text-ink text-[17px] tracking-tight">{platformName()}</span>
         </Link>
         <nav aria-label="Seitennavigation" className="text-muted hidden items-center gap-7 text-[15px] md:flex">
-          <a href={rootUrl("/#vereinsjahr")} className="hover:text-ink">
+          <a href={rootUrl("/#funktionen")} className="hover:text-ink">
             Funktionen
           </a>
           <a href={rootUrl("/#preise")} className="hover:text-ink">
@@ -45,7 +45,7 @@ export function SiteHeader() {
           </a>
           <a
             href={rootUrl("/#anfrage")}
-            className="bg-loden hover:bg-loden-strong inline-flex h-9 items-center rounded-md px-4 text-[15px] font-medium text-white"
+            className="bg-loden hover:bg-loden-strong inline-flex h-9 items-center rounded-full px-4 text-[15px] font-medium text-white shadow-sm"
           >
             Zugang anfragen
           </a>

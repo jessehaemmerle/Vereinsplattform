@@ -1,4 +1,4 @@
-import { BookOpen, Check, KeyRound, Lock, Server, ShieldCheck } from "lucide-react";
+import { ArrowRight, Bell, BookOpen, Check, DatabaseBackup, KeyRound, Lock, ScrollText, Server, ShieldCheck, Smartphone } from "lucide-react";
 import { db } from "@/lib/db";
 import { baseDomain, wikiUrl } from "@/lib/hosts";
 import { formatEur } from "@/lib/format";
@@ -7,63 +7,161 @@ import { getPlatformSettings } from "@/lib/legal";
 import { MODULE_LABELS } from "@/lib/modules";
 import { ClubFinderForm } from "@/app/club-finder";
 import { InquiryForm } from "./inquiry-form";
-import { ClubSwitcher } from "./club-switcher";
+import { ClubPreview } from "./club-preview";
+import { RoleTabs } from "./role-tabs";
+import { displayFont } from "./display-font";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 
-/** The club year: what the board does when, and which part of the platform helps. A real sequence, hence the months. */
-const YEAR = [
-  {
-    when: "Jänner",
-    title: "Beiträge vorschreiben",
-    text: "Beitragsrechnungen für alle Mitglieder in einem Durchgang, mit QR-Code für die Banking-App. Wer zahlt, ist automatisch als bezahlt verbucht.",
-    help: "beitragsrechnungen",
-  },
-  {
-    when: "März",
-    title: "Zur Generalversammlung einladen",
-    text: "Termin anlegen, Einladung an alle Aktiven – jede Person bekommt eine eigene E-Mail, der Termin landet im Handy-Kalender.",
-    help: "termine-und-kalender",
-  },
-  {
-    when: "Juli",
-    title: "Das Sommerfest abrechnen",
-    text: "Rechnungen an Gemeinde und Sponsoren mit fortlaufender Nummer, Ausgaben und Einnahmen im Kassabuch nach Kategorien.",
-    help: "rechnungen-schreiben",
-  },
-  {
-    when: "Oktober",
-    title: "Mitgliederstand pflegen",
-    text: "Neue Mitglieder aus der Excel-Liste übernehmen, Austritte vermerken. Adressen halten die Mitglieder im eigenen Bereich selbst aktuell.",
-    help: "mitglieder-importieren",
-  },
-  {
-    when: "Dezember",
-    title: "Kassaprüfung",
-    text: "Jahresabschluss und Buchungsjournal mit laufendem Kassastand als PDF – mit eurem Logo im Briefkopf. Der Endbestand wird zum Anfangsbestand.",
-    help: "berichte-und-jahresabschluss",
-  },
-];
+const DISPLAY = "font-[family-name:var(--font-display)]";
+const H2 = `${DISPLAY} text-[32px] leading-[1.1] font-bold tracking-[-0.025em] text-balance sm:text-[44px]`;
+const LEAD = "text-muted mt-4 text-lg leading-relaxed text-balance sm:text-xl";
+const SECTION = "mx-auto max-w-6xl px-4 sm:px-8";
 
-const ALSO = [
-  "Dokumente für Mitglieder freigeben",
-  "Vorstandsnotizen",
-  "Rollen für Kassier und Schriftführer",
-  "CSV-Export",
-  "Mitgliederbereich",
-  "Hell- und Dunkelmodus",
+/** What the platform takes off each function's hands. `shot` is a screenshot from the demo club. */
+const ROLES = [
+  {
+    key: "kassa",
+    label: "Kassa",
+    lead: "Die Kassa stimmt, ohne dass ihr Belege abtippt.",
+    points: [
+      ["Kassabuch", "Einnahmen und Ausgaben nach Kategorien. Der Endbestand wird zum Anfangsbestand des nächsten Jahres."],
+      ["Beiträge einziehen", "SEPA-Lastschrift als fertige Datei für eure Bank. Das Mandat erteilen die Mitglieder online."],
+      ["Kontoauszug einlesen", "Datei aus George oder ELBA hochladen, Zahlungen zu Beiträgen und Rechnungen werden erkannt."],
+      ["Rechnungen mit QR-Code", "Fortlaufende Nummern, euer Logo, und bei Verzug geht die Erinnerung von selbst hinaus."],
+      ["Budget", "Plan je Kategorie, laufend mit dem Kassabuch verglichen."],
+    ],
+    shot: { src: "/landing/budget.webp", alt: "Budget: Plan und Ist je Kategorie mit Abweichung", path: "/finanzen/budget" },
+    overlay: { src: "/landing/rechnung.webp", alt: "Rechnung als PDF mit Zahlungsinformationen und QR-Code", height: 1347 },
+    help: ["kassabuch", "Anleitungen für die Kassa"],
+  },
+  {
+    key: "schrift",
+    label: "Schriftführung",
+    lead: "Eine Mitgliederliste, die immer stimmt.",
+    points: [
+      ["Mitglieder", "Suche, Status und Gruppen wie Jugend oder Register. Die Excel-Liste importiert ihr in einem Schritt."],
+      ["Online-Beitritt", "Ein Formular für eure Website. Neue Mitglieder nehmt ihr mit einem Klick auf."],
+      ["Generalversammlung", "Einladung mit Fristprüfung laut Statuten, Protokoll als PDF, Beschlüsse zum Nachschlagen."],
+      ["Rundschreiben", "Jede Person bekommt eine eigene E-Mail, auf Wunsch nur eine Gruppe."],
+      ["Inventar", "Wer hat welches Instrument, welche Dress, welchen Schlüssel."],
+    ],
+    shot: { src: "/landing/mitglieder.webp", alt: "Mitgliederliste mit Status, Funktion und Beitragsstand", path: "/mitglieder" },
+    help: ["mitglieder-verwalten", "Anleitungen für die Schriftführung"],
+  },
+  {
+    key: "vorsitz",
+    label: "Obfrau und Obmann",
+    lead: "Der Überblick, bevor jemand fragt.",
+    points: [
+      ["Übersicht", "Kassastand, offene Beiträge und was als Nächstes ansteht, auf einer Seite."],
+      ["Termine", "Mitglieder sagen am Handy zu oder ab. Danach erfasst ihr die Anwesenheit und wertet sie übers Jahr aus."],
+      ["Dienstpläne fürs Fest", "Ausschank, Kassa, Abbau: Mitglieder tragen sich selbst ein und werden am Vortag erinnert."],
+      ["Jubiläen und Ehrungen", "Runde Geburtstage und 25 Jahre Mitgliedschaft übersieht niemand mehr."],
+      ["Zugänge", "Rollen für den Vorstand, Zwei-Faktor-Anmeldung auf Wunsch verpflichtend."],
+    ],
+    shot: { src: "/landing/termine.webp", alt: "Termine mit Zusagen und besetzten Helferdiensten", path: "/events" },
+    help: ["uebersicht", "Anleitungen für den Vorsitz"],
+  },
+  {
+    key: "pruefung",
+    label: "Rechnungsprüfung",
+    lead: "Die Kassaprüfung dauert einen Abend, nicht drei.",
+    points: [
+      ["Eigener Zugang", "Rechnungsprüfer sehen die Bücher, ändern aber nichts daran."],
+      ["Abhaken", "Buchung für Buchung als geprüft markieren. Der Fortschritt bleibt gespeichert."],
+      ["Rückfragen", "Direkt bei der Buchung stellen, die Kassa antwortet an derselben Stelle."],
+      ["Prüfbericht", "Als PDF mit Kassastand, Ergebnis und Empfehlung zur Entlastung für die Generalversammlung."],
+      ["Danach gesperrt", "Am geprüften Jahr ändert sich nichts mehr."],
+    ],
+    shot: { src: "/landing/pruefung.webp", alt: "Rechnungsprüfung: Buchungen eines Jahres mit Prüfstand", path: "/pruefung" },
+    help: ["rechnungspruefung", "So läuft die Rechnungsprüfung"],
+  },
+] as const;
+
+/** Everything in one place, as an index. Slugs link to the guide. */
+const INDEX: { title: string; items: [string, string | null][] }[] = [
+  {
+    title: "Mitglieder",
+    items: [
+      ["Mitgliederliste und Suche", "mitglieder-verwalten"],
+      ["Import aus Excel, Export", "mitglieder-importieren"],
+      ["Beitragskategorien", "beitragskategorien"],
+      ["Gruppen und Abteilungen", "gruppen"],
+      ["Online-Beitritt", "online-beitritt"],
+      ["Jubiläen und Ehrungen", "jubilaeen-und-ehrungen"],
+      ["Inventar und Verleih", "inventar"],
+    ],
+  },
+  {
+    title: "Finanzen",
+    items: [
+      ["Kassabuch", "kassabuch"],
+      ["SEPA-Lastschrift", "lastschrift"],
+      ["Kontoauszug-Import", "kontoauszug-import"],
+      ["Budget", "budget"],
+      ["Jahresabschluss als PDF", "berichte-und-jahresabschluss"],
+      ["Rechnungsprüfung", "rechnungspruefung"],
+    ],
+  },
+  {
+    title: "Rechnungen",
+    items: [
+      ["Rechnungen mit QR-Code", "rechnungen-schreiben"],
+      ["Beitragsrechnungen", "beitragsrechnungen"],
+      ["Automatische Zahlungserinnerung", "zahlungserinnerungen"],
+      ["Storno per Stornorechnung", "rechnungen-schreiben"],
+      ["Mit oder ohne Umsatzsteuer", "rechnungseinstellungen"],
+    ],
+  },
+  {
+    title: "Termine",
+    items: [
+      ["Kalender-Abo fürs Handy", "termine-und-kalender"],
+      ["Zu- und Absagen", "zu-und-absagen"],
+      ["Anwesenheit und Statistik", "zu-und-absagen"],
+      ["Helfer- und Dienstpläne", "dienstplaene"],
+      ["Einladungen per E-Mail", "termine-und-kalender"],
+    ],
+  },
+  {
+    title: "Vereinsleben",
+    items: [
+      ["Generalversammlung und Protokoll", "versammlungen"],
+      ["Beschlusssammlung", "versammlungen"],
+      ["Rundschreiben mit Vorlagen", "rundschreiben-und-vorlagen"],
+      ["Dokumente für Mitglieder", "dokumente"],
+      ["Vorstandsnotizen", "notizen"],
+    ],
+  },
+  {
+    title: "Für Mitglieder",
+    items: [
+      ["Eigener Mitgliederbereich", "mitgliederbereich"],
+      ["App am Handy", "app-und-benachrichtigungen"],
+      ["Benachrichtigungen", "app-und-benachrichtigungen"],
+      ["Lastschrift-Mandat online", "lastschrift"],
+      ["Kontaktdaten selbst pflegen", "mitgliederbereich"],
+    ],
+  },
 ];
 
 const STEPS = [
   { title: "Anfragen", text: "Formular unten ausfüllen. Wir melden uns innerhalb weniger Tage." },
   { title: "Bereich bekommen", text: "Wir richten euren Verein unter eigener Adresse ein. Ihr bekommt einen Einladungslink oder ein Einmal-Passwort." },
-  { title: "Loslegen", text: "Farben und Logo wählen, Mitgliederliste aus Excel importieren, Vorstand einladen – an einem Abend erledigt." },
+  { title: "Loslegen", text: "Farben und Logo wählen, Mitgliederliste aus Excel importieren, Vorstand einladen. Das geht an einem Abend." },
 ];
 
 const SECURITY = [
-  { icon: Server, title: "Daten in der EU", text: "Betrieb auf Servern in der EU, Verschlüsselung bei jeder Verbindung." },
+  { icon: Server, title: "Daten in der EU", text: "Betrieb auf Servern in der EU, jede Verbindung ist verschlüsselt." },
   { icon: Lock, title: "Jeder Verein für sich", text: "Eigene Adresse, getrennte Zugänge. Niemand sieht Daten eines anderen Vereins." },
-  { icon: KeyRound, title: "Zwei-Faktor-Anmeldung", text: "Mit App oder Passkey – für den Vorstand auf Wunsch verpflichtend." },
-  { icon: ShieldCheck, title: "DSGVO", text: "Auftragsverarbeitungsvertrag inklusive, Rollen für Kassier, Schriftführer und Vorstand." },
+  { icon: KeyRound, title: "Zwei-Faktor-Anmeldung", text: "Mit App oder Passkey, für den Vorstand auf Wunsch verpflichtend." },
+  { icon: DatabaseBackup, title: "Tägliche Datensicherung", text: "Jede Nacht gesichert, und jede Sicherung wird zur Probe wiederhergestellt." },
+  {
+    icon: ScrollText,
+    title: "Rollen und Protokoll",
+    text: "Kassa, Schriftführung und Rechnungsprüfung dürfen nur, was sie brauchen. Änderungen werden protokolliert.",
+  },
+  { icon: ShieldCheck, title: "DSGVO", text: "Der Auftragsverarbeitungsvertrag ist inklusive, euer Verein bleibt Herr seiner Daten." },
 ];
 
 const FAQ: [string, string][] = [
@@ -73,7 +171,11 @@ const FAQ: [string, string][] = [
   ],
   [
     "Können wir unsere bestehenden Daten übernehmen?",
-    "Ja. Mitglieder kommen per CSV-Datei, die ihr aus Excel oder eurer bisherigen Software speichert. Anfangsbestand der Kassa tragt ihr einmal ein.",
+    "Ja. Mitglieder kommen per CSV-Datei, die ihr aus Excel oder eurer bisherigen Software speichert. Den Anfangsbestand der Kassa tragt ihr einmal ein.",
+  ],
+  [
+    "Funktioniert das auch am Handy?",
+    "Ja. Die Plattform läuft im Browser und lässt sich am Handy wie eine App zum Startbildschirm hinzufügen, ganz ohne App Store. Wer will, bekommt Benachrichtigungen zu neuen Terminen.",
   ],
   [
     "Wer ist für die Daten unserer Mitglieder verantwortlich?",
@@ -84,35 +186,44 @@ const FAQ: [string, string][] = [
     "Ihr werdet 30, 7 und 1 Tag vorher erinnert. Danach bleiben alle Daten lesbar und exportierbar, nur Änderungen sind gesperrt.",
   ],
   [
-    "Können Mitglieder selbst etwas sehen?",
-    "Ja, wenn ihr wollt: Jedes Mitglied kann einen Zugang anfordern und sieht dann nur seine eigenen Daten, Termine und freigegebene Dokumente.",
+    "Müssen wir alle Funktionen verwenden?",
+    "Nein. Online-Beitritt, Gruppen, Dienstpläne und Ehrungen schaltet ihr nur ein, wenn ihr sie braucht. Was ausgeschaltet ist, taucht im Menü nicht auf.",
   ],
 ];
 
-function Screenshot({ src, alt, url, priority, className = "" }: { src: string; alt: string; url: string; priority?: boolean; className?: string }) {
+function Screenshot({ src, alt, url, className = "" }: { src: string; alt: string; url: string; className?: string }) {
   return (
-    <figure className={`border-line overflow-hidden rounded-lg border bg-white shadow-[0_24px_60px_-28px_rgba(24,33,28,0.45)] ${className}`}>
-      <div className="border-line flex items-center gap-2 border-b bg-[#f1f3f0] px-3 py-2">
+    <figure className={`overflow-hidden rounded-xl bg-white shadow-[0_30px_60px_-30px_rgba(15,27,70,0.45)] ring-1 ring-[#0c1326]/10 ${className}`}>
+      <div className="flex items-center gap-2 border-b border-[#e2e7f1] bg-[#f5f7fc] px-3 py-2">
         <span className="flex gap-1.5" aria-hidden>
-          <i className="size-2.5 rounded-full bg-[#d9ddd8]" />
-          <i className="size-2.5 rounded-full bg-[#d9ddd8]" />
-          <i className="size-2.5 rounded-full bg-[#d9ddd8]" />
+          <i className="size-2.5 rounded-full bg-[#d5dbe8]" />
+          <i className="size-2.5 rounded-full bg-[#d5dbe8]" />
+          <i className="size-2.5 rounded-full bg-[#d5dbe8]" />
         </span>
-        <span className="truncate rounded bg-white px-2 py-0.5 font-mono text-[11px] text-[#5d6a62]">{url}</span>
+        <span className="truncate rounded bg-white px-2 py-0.5 text-[12px] text-[#55607a]">{url}</span>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP, served as static file */}
-      <img
-        src={src}
-        alt={alt}
-        width={1600}
-        height={1000}
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : undefined}
-        className="h-auto w-full"
-      />
+      <img src={src} alt={alt} width={1600} height={1000} loading="lazy" className="h-auto w-full" />
     </figure>
   );
 }
+
+/** One tile of the feature grid: a short claim and a small piece of the real interface. */
+function Tile({ title, text, className = "", children }: { title: string; text: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={`border-line bg-surface flex flex-col overflow-hidden rounded-3xl border ${className}`}>
+      <div className="p-7 pb-0">
+        <h3 className={`${DISPLAY} text-xl font-bold tracking-tight`}>{title}</h3>
+        <p className="text-muted mt-2 leading-relaxed">{text}</p>
+      </div>
+      <div className="mt-6 flex flex-1 items-end px-7 pb-7" aria-hidden>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const card = "border-line bg-paper w-full rounded-2xl border p-4 text-sm shadow-[0_12px_30px_-18px_rgba(15,27,70,0.35)]";
 
 export async function Landing({ notFound, planId }: { notFound?: boolean; planId?: string }) {
   const [plans, settings] = await Promise.all([
@@ -122,162 +233,340 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
   const domain = baseDomain().replace(/:\d+$/, "");
 
   return (
-    <div className="bg-paper text-ink">
+    <div className={`site bg-paper text-ink ${displayFont.variable}`}>
       <SiteHeader />
       <main>
-        {/* Hero: the same platform in two clubs' colours */}
-        <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 pt-14 pb-20 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:pt-20">
-          <div>
-            <h1 className="text-[40px] leading-[1.03] font-semibold tracking-[-0.03em] sm:text-[52px] lg:text-[48px] xl:text-[56px]">Die Vereinsverwaltung, die am Abend fertig wird.</h1>
-            <p className="text-muted mt-6 max-w-xl text-lg leading-relaxed">
-              Mitglieder, Beiträge, Kassabuch, Rechnungen und Termine an einem Ort – unter eurer eigenen Adresse und in den Farben eures Vereins. Für alle, die
-              Vereinsarbeit ehrenamtlich neben dem Beruf machen.
+        {/* Hero */}
+        <section className="relative overflow-hidden">
+          {/* soft light from above and a faint grid that fades out: depth without an image */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 [background:radial-gradient(60%_55%_at_50%_0%,color-mix(in_srgb,var(--loden)_16%,transparent),transparent_70%)]"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,var(--line)_1px,transparent_1px),linear-gradient(to_bottom,var(--line)_1px,transparent_1px)] [mask-image:radial-gradient(70%_60%_at_50%_0%,black,transparent)] [background-size:56px_56px] opacity-60"
+          />
+          <div className={`${SECTION} relative pt-14 pb-20 text-center sm:pt-20 lg:pb-28`}>
+            <a
+              href="#neu"
+              className="border-line bg-paper/80 text-muted hover:text-ink inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm shadow-sm backdrop-blur"
+            >
+              <span className="bg-loden rounded-full px-2 py-0.5 text-xs font-semibold text-white">Neu</span>
+              Lastschrift, Dienstpläne und Handy-App
+              <ArrowRight className="size-3.5" aria-hidden />
+            </a>
+            <h1
+              className={`${DISPLAY} mx-auto mt-6 max-w-4xl text-[40px] leading-[1.05] font-extrabold tracking-[-0.04em] text-balance sm:text-[58px] lg:text-[68px]`}
+            >
+              Die Vereinsverwaltung, die am Abend fertig wird.
+            </h1>
+            <p className={`${LEAD} mx-auto max-w-2xl`}>
+              Mitglieder, Beiträge, Kassabuch, Rechnungen und Termine an einem Ort. Unter eurer eigenen Adresse, in den Farben eures Vereins und am Handy als
+              App.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#anfrage" className="bg-loden hover:bg-loden-strong inline-flex h-11 items-center rounded-md px-5 font-medium text-white">
-                Zugang für euren Verein anfragen
+            <div className="mt-9 flex flex-wrap justify-center gap-3">
+              <a
+                href="#anfrage"
+                className="bg-loden hover:bg-loden-strong inline-flex h-12 items-center gap-2 rounded-full px-7 font-semibold text-white shadow-[0_10px_24px_-10px_var(--loden)]"
+              >
+                Zugang anfragen <ArrowRight className="size-4" aria-hidden />
               </a>
-              <a href="#vereinsjahr" className="border-line bg-surface hover:border-loden inline-flex h-11 items-center rounded-md border px-5 font-medium">
+              <a href="#funktionen" className="border-line bg-paper hover:border-loden inline-flex h-12 items-center rounded-full border px-7 font-medium">
                 Funktionen ansehen
               </a>
             </div>
-            <ul className="text-muted mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-              <li className="flex items-center gap-2">
-                <Server className="text-loden size-4" /> Server in der EU
-              </li>
-              <li className="flex items-center gap-2">
-                <KeyRound className="text-loden size-4" /> Zwei-Faktor-Anmeldung
-              </li>
-              <li className="flex items-center gap-2">
-                <ShieldCheck className="text-loden size-4" /> DSGVO-Auftragsverarbeitung
-              </li>
-            </ul>
-          </div>
-          <ClubSwitcher
-            domain={domain}
-            clubs={[
-              {
-                slug: "musikverein-gruenbach",
-                name: "Musikverein",
-                color: "#7a1f2b",
-                src: "/landing/dashboard-musikverein.webp",
-                alt: "Übersicht eines Musikvereins in Weinrot mit Kassastand, Mitgliedern und nächsten Terminen",
-              },
-              {
-                slug: "sportunion-tal",
-                name: "Sportunion",
-                color: "#0b5cad",
-                src: "/landing/dashboard-sportunion.webp",
-                alt: "Dieselbe Übersicht bei einer Sportunion in Blau",
-              },
-            ]}
-          />
-        </section>
+            <p className="text-muted mt-5 text-sm">Für alle, die Vereinsarbeit ehrenamtlich neben dem Beruf machen.</p>
 
-        {/* The club year */}
-        <section id="vereinsjahr" className="border-line bg-surface scroll-mt-16 border-y">
-          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-8">
-            <h2 className="max-w-2xl text-[32px] leading-tight font-semibold tracking-[-0.015em]">Ein Vereinsjahr, an einem Ort.</h2>
-            <p className="text-muted mt-3 max-w-2xl text-lg">Was der Vorstand übers Jahr erledigt – und wo die Plattform dabei Arbeit abnimmt.</p>
-            <ol className="mt-12 grid gap-10 lg:grid-cols-5 lg:gap-6">
-              {YEAR.map((y) => (
-                <li key={y.when} className="border-loden relative border-l-2 pl-5 lg:border-t-2 lg:border-l-0 lg:pt-5 lg:pl-0">
-                  <span className="bg-loden absolute top-0 -left-[7px] size-3 rounded-full lg:-top-[7px] lg:left-0" aria-hidden />
-                  <p className="text-loden text-[15px] font-semibold">{y.when}</p>
-                  <h3 className="mt-1 text-lg leading-snug font-semibold">{y.title}</h3>
-                  <p className="text-muted mt-2 leading-relaxed">{y.text}</p>
-                  <a href={wikiUrl(`/${y.help}`)} className="text-loden mt-3 inline-block text-sm underline-offset-4 hover:underline">
-                    So geht’s
-                  </a>
-                </li>
-              ))}
-            </ol>
-            <p className="text-muted mt-12 flex flex-wrap gap-x-2 gap-y-1">
-              <span className="text-ink font-medium">Außerdem dabei:</span>
-              {ALSO.map((a, i) => (
-                <span key={a}>
-                  {a}
-                  {i < ALSO.length - 1 ? "," : "."}
-                </span>
-              ))}
-            </p>
-          </div>
-        </section>
-
-        {/* Invoices */}
-        <section className="mx-auto max-w-6xl px-4 py-24 sm:px-8">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]">
-            <div>
-              <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">Rechnungen, die bezahlt werden.</h2>
-              <p className="text-muted mt-4 leading-relaxed">
-                Ständchen bei der Firmenfeier, Saalmiete, Sponsoring: Rechnungen mit allen Pflichtangaben, fortlaufender Nummer und eurem Logo. Der QR-Code
-                füllt in der Banking-App Betrag und Verwendungszweck aus – und ist das Geld da, steht es mit einem Klick im Kassabuch.
-              </p>
-              <ul className="mt-6 space-y-2">
-                {[
-                  "Empfänger-Adressbuch für Gemeinde und Sponsoren",
-                  "Mitgliedsbeiträge als Rechnung vorschreiben",
-                  "Zahlungserinnerung und Storno per Knopfdruck",
-                  "Nicht steuerbar, Kleinunternehmer oder mit Umsatzsteuer",
-                ].map((t) => (
-                  <li key={t} className="flex items-start gap-2">
-                    <Check className="text-loden mt-1 size-4 shrink-0" /> {t}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="relative">
-              <Screenshot
-                src="/landing/beitragsrechnungen.webp"
-                alt="Beitragsrechnungen: alle Mitglieder eines Jahres mit Beitrag und Rechnungsstatus"
-                url={`musikverein-gruenbach.${domain}/rechnungen/beitraege`}
-                className="w-[88%]"
+            <div className="relative mx-auto mt-12 max-w-4xl text-left sm:mt-14">
+              <div
+                aria-hidden
+                className="absolute inset-x-6 -top-8 -bottom-4 rounded-[3rem] bg-[linear-gradient(100deg,#5b7cff_0%,#7ad3ff_50%,#8b7bff_100%)] opacity-35 blur-3xl"
               />
-              <figure className="border-line absolute -right-2 -bottom-10 w-[46%] overflow-hidden rounded-md border bg-white shadow-[0_24px_60px_-24px_rgba(24,33,28,0.55)] sm:right-0">
-                {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP, served as static file */}
-                <img
-                  src="/landing/rechnung.webp"
-                  alt="Rechnung als PDF mit Zahlungsinformationen und QR-Code"
-                  width={1600}
-                  height={1347}
-                  loading="lazy"
-                  className="h-auto w-full"
-                />
-              </figure>
+              <div className="relative">
+                <ClubPreview domain={domain} />
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Cash audit */}
-        <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-8">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,4fr)]">
-            <Screenshot
-              src="/landing/finanzen.webp"
-              alt="Kassabuch mit Einnahmen, Ausgaben und PDF-Berichten"
-              url={`musikverein-gruenbach.${domain}/finanzen`}
+        {/* Facts */}
+        <section className="border-line border-y">
+          <ul className={`${SECTION} text-muted flex flex-wrap justify-center gap-x-10 gap-y-3 py-6 text-sm`}>
+            {(
+              [
+                [Server, "Server in der EU"],
+                [KeyRound, "Zwei-Faktor-Anmeldung"],
+                [ShieldCheck, "DSGVO-Auftragsverarbeitung"],
+                [DatabaseBackup, "Tägliche Datensicherung"],
+                [Smartphone, "Als App am Handy"],
+              ] as const
+            ).map(([Icon, label]) => (
+              <li key={label} className="flex items-center gap-2">
+                <Icon className="text-loden size-4" aria-hidden /> {label}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* By function in the club */}
+        <section id="funktionen" className={`${SECTION} scroll-mt-16 py-20 lg:py-28`}>
+          <div className="mx-auto max-w-3xl text-center">
+            <h2 className={H2}>Für jede Aufgabe im Vorstand.</h2>
+            <p className={LEAD}>Wählt eure Funktion und seht, was euch die Plattform abnimmt.</p>
+          </div>
+          <div className="mt-10">
+            <RoleTabs
+              label="Funktion im Verein"
+              tabs={ROLES.map((r) => ({
+                key: r.key,
+                label: r.label,
+                panel: (
+                  <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+                    <div>
+                      <p className={`${DISPLAY} text-2xl leading-snug font-bold tracking-tight sm:text-[28px]`}>{r.lead}</p>
+                      <dl className="mt-7 space-y-5">
+                        {r.points.map(([title, text]) => (
+                          <div key={title} className="flex gap-3.5">
+                            <span className="bg-loden-soft text-loden mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full">
+                              <Check className="size-3.5" strokeWidth={3} aria-hidden />
+                            </span>
+                            <div>
+                              <dt className="font-semibold">{title}</dt>
+                              <dd className="text-muted leading-relaxed">{text}</dd>
+                            </div>
+                          </div>
+                        ))}
+                      </dl>
+                      <a href={wikiUrl(`/${r.help[0]}`)} className="text-loden mt-7 inline-flex items-center gap-1.5 font-medium hover:underline">
+                        {r.help[1]} <ArrowRight className="size-4" aria-hidden />
+                      </a>
+                    </div>
+                    <div className="bg-loden-soft relative rounded-3xl p-5 sm:p-8">
+                      <Screenshot src={r.shot.src} alt={r.shot.alt} url={`musikverein-gruenbach.${domain}${r.shot.path}`} />
+                      {"overlay" in r && (
+                        <figure className="absolute -right-2 -bottom-6 hidden w-[36%] overflow-hidden rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(15,27,70,0.6)] ring-1 ring-[#0c1326]/10 sm:block lg:-right-6">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP, served as static file */}
+                          <img src={r.overlay.src} alt={r.overlay.alt} width={1600} height={r.overlay.height} loading="lazy" className="h-auto w-full" />
+                        </figure>
+                      )}
+                    </div>
+                  </div>
+                ),
+              }))}
             />
-            <div>
-              <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">Kassaprüfung ohne Schuhschachtel.</h2>
-              <p className="text-muted mt-4 leading-relaxed">
-                Jede Buchung mit Datum, Kategorie und Beleg-Beschreibung. Beiträge, Termin-Kosten und bezahlte Rechnungen buchen sich selbst. Jahresabschluss,
-                Buchungsjournal und Summen je Kategorie sind jederzeit als PDF da.
-              </p>
+          </div>
+        </section>
+
+        {/* What is new: feature grid with pieces of the interface */}
+        <section id="neu" className="bg-surface border-line scroll-mt-16 border-y">
+          <div className={`${SECTION} py-20 lg:py-28`}>
+            <div className="mx-auto max-w-3xl text-center">
+              <h2 className={H2}>Weniger Zettel, weniger Nachtelefonieren.</h2>
+              <p className={LEAD}>Was im Vereinsalltag am meisten Zeit kostet, erledigt sich hier fast von selbst.</p>
             </div>
+            <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              <Tile
+                className="bg-paper lg:col-span-2"
+                title="Beiträge einziehen statt nachlaufen"
+                text="Mitglieder erteilen das SEPA-Mandat online. Ihr erstellt die Lastschrift-Datei für eure Bank mit einem Klick."
+              >
+                <div className={card}>
+                  {(
+                    [
+                      ["Anna Gruber", "€ 40,00", "Mandat aktiv"],
+                      ["Thomas Berger", "€ 40,00", "Mandat aktiv"],
+                      ["Sophie Bauer", "€ 25,00", "Mandat aktiv"],
+                    ] as const
+                  ).map(([name, amount, state]) => (
+                    <div key={name} className="border-line flex items-center justify-between gap-3 border-b py-2 last:border-0">
+                      <span className="font-medium">{name}</span>
+                      <span className="text-muted ml-auto hidden sm:block">{state}</span>
+                      <span className="w-16 text-right font-medium">{amount}</span>
+                    </div>
+                  ))}
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <span className="text-muted">3 Einzüge, € 105,00</span>
+                    <span className="bg-loden rounded-full px-3 py-1.5 text-xs font-semibold text-white">Datei für die Bank erstellen</span>
+                  </div>
+                </div>
+              </Tile>
+              <Tile
+                className="bg-paper"
+                title="Kontoauszug einlesen"
+                text="Datei aus dem Online-Banking hochladen. Zahlungen werden den Beiträgen und Rechnungen zugeordnet."
+              >
+                <div className={`${card} space-y-2`}>
+                  {(
+                    [
+                      ["Beitrag Lukas Moser", "+ € 25,00"],
+                      ["RE-2026-0002 Gemeinde", "+ € 481,00"],
+                    ] as const
+                  ).map(([what, amount]) => (
+                    <div key={what} className="flex items-center gap-2">
+                      <span className="bg-ok-soft text-ok flex size-5 shrink-0 items-center justify-center rounded-full">
+                        <Check className="size-3" strokeWidth={3} />
+                      </span>
+                      <span className="truncate">{what}</span>
+                      <span className="text-ok ml-auto font-medium whitespace-nowrap">{amount}</span>
+                    </div>
+                  ))}
+                  <p className="text-muted pt-1 text-xs">2 Zahlungen erkannt</p>
+                </div>
+              </Tile>
+              <Tile
+                className="bg-paper"
+                title="Dienstpläne fürs Fest"
+                text="Ausschank, Kassa, Abbau: Mitglieder tragen sich selbst ein und werden am Vortag erinnert."
+              >
+                <div className={`${card} space-y-3`}>
+                  {(
+                    [
+                      ["Ausschank", 2, 3],
+                      ["Kassa", 2, 2],
+                      ["Abbau", 1, 4],
+                    ] as const
+                  ).map(([name, filled, slots]) => (
+                    <div key={name}>
+                      <div className="flex justify-between">
+                        <span className="font-medium">{name}</span>
+                        <span className="text-muted">
+                          {filled} von {slots}
+                        </span>
+                      </div>
+                      <div className="bg-line mt-1.5 h-1.5 overflow-hidden rounded-full">
+                        <div className={filled === slots ? "bg-ok h-full" : "bg-loden h-full"} style={{ width: `${(filled / slots) * 100}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Tile>
+              <Tile className="bg-paper" title="Zu- und Absagen" text="Mitglieder antworten am Handy. Ihr seht, wer kommt, und erfasst danach die Anwesenheit.">
+                <div className={card}>
+                  <p className="font-medium">Gesamtprobe, Fr. 20:00</p>
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs font-medium">
+                    <span className="bg-ok-soft text-ok rounded-full px-3 py-1.5">Ich komme · 18</span>
+                    <span className="bg-surface text-muted rounded-full px-3 py-1.5">Vielleicht · 3</span>
+                    <span className="bg-danger-soft text-danger rounded-full px-3 py-1.5">Absage · 2</span>
+                  </div>
+                </div>
+              </Tile>
+              <Tile className="bg-paper" title="Online-Beitritt" text="Ein Formular für eure Website. Neue Mitglieder nehmt ihr mit einem Klick auf.">
+                <div className={card}>
+                  <div className="flex items-center gap-3">
+                    <span className="bg-loden-soft text-loden flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold">PN</span>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">Paul Neumann</p>
+                      <p className="text-muted truncate text-xs">„Ich spiele seit drei Jahren Posaune.“</p>
+                    </div>
+                  </div>
+                  <span className="bg-loden mt-3 inline-block rounded-full px-3 py-1.5 text-xs font-semibold text-white">Als Mitglied aufnehmen</span>
+                </div>
+              </Tile>
+            </div>
+          </div>
+        </section>
+
+        {/* Members: the app */}
+        <section className={`${SECTION} py-20 lg:py-28`}>
+          <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,var(--loden-soft),color-mix(in_srgb,var(--loden)_14%,var(--paper)))] px-6 py-14 sm:px-12 lg:px-16 lg:py-20">
+            <div className="grid grid-cols-1 items-center gap-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+              <div className="relative mx-auto w-full max-w-[280px]">
+                <figure className="overflow-hidden rounded-[2.4rem] border-[10px] border-[#0c1326] bg-white shadow-[0_40px_80px_-36px_rgba(15,27,70,0.7)]">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP, served as static file */}
+                  <img
+                    src="/landing/app-mitglied.webp"
+                    alt="Mitgliederbereich am Handy mit Beitragsstand und nächsten Terminen"
+                    width={780}
+                    height={1600}
+                    loading="lazy"
+                    className="h-auto w-full"
+                  />
+                </figure>
+                <div
+                  className="bg-paper/95 border-line absolute top-14 -right-3 flex w-[240px] gap-3 rounded-2xl border p-3 text-sm shadow-[0_18px_40px_-18px_rgba(15,27,70,0.55)] backdrop-blur sm:-right-28"
+                  aria-hidden
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#7a1f2b] text-white">
+                    <Bell className="size-4" />
+                  </span>
+                  <span>
+                    <span className="block font-semibold">Neuer Termin: Gesamtprobe</span>
+                    <span className="text-muted block">Fr., 20:00, Probelokal. Bitte zu- oder absagen.</span>
+                  </span>
+                </div>
+              </div>
+              <div>
+                <h2 className={H2}>Der Verein in der Hosentasche.</h2>
+                <p className={LEAD}>
+                  Mitglieder holen sich den eigenen Bereich als App aufs Handy. Einen App Store braucht es dafür nicht: Seite öffnen, zum Startbildschirm
+                  hinzufügen, fertig.
+                </p>
+                <ul className="mt-7 space-y-3.5">
+                  {[
+                    "Zu Terminen zu- oder absagen",
+                    "Für Helferdienste beim Fest eintragen",
+                    "Beitragsstand sehen und das Lastschrift-Mandat erteilen",
+                    "Benachrichtigung bei neuen Terminen und Rundschreiben",
+                    "Freigegebene Dokumente und ausgeliehenes Inventar",
+                  ].map((t) => (
+                    <li key={t} className="flex items-start gap-3.5">
+                      <span className="bg-paper text-loden mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full">
+                        <Check className="size-3.5" strokeWidth={3} aria-hidden />
+                      </span>
+                      {t}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Everything, as an index */}
+        <section className={`${SECTION} pb-20 lg:pb-28`}>
+          <div className="mx-auto max-w-3xl text-center">
+            <h2 className={H2}>Alles dabei, nichts zum Dazukaufen.</h2>
+            <p className={LEAD}>Jeder Punkt führt zur bebilderten Anleitung.</p>
+          </div>
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {INDEX.map((group) => (
+              <div key={group.title} className="border-line rounded-3xl border p-7">
+                <h3 className={`${DISPLAY} text-lg font-bold tracking-tight`}>{group.title}</h3>
+                <ul className="text-muted mt-4 space-y-2">
+                  {group.items.map(([label, slug]) => (
+                    <li key={label}>
+                      {slug ? (
+                        <a href={wikiUrl(`/${slug}`)} className="hover:text-loden">
+                          {label}
+                        </a>
+                      ) : (
+                        label
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </section>
 
         {/* Security */}
-        <section id="sicherheit" className="bg-rail text-rail-ink scroll-mt-16">
-          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-8">
-            <h2 className="max-w-2xl text-[32px] leading-tight font-semibold tracking-[-0.015em]">
-              Mitgliederdaten gehören nicht in eine Excel-Datei im E-Mail-Postfach.
-            </h2>
-            <div className="mt-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+        <section id="sicherheit" className={`${SECTION} scroll-mt-16 pb-20 lg:pb-28`}>
+          <div className="bg-rail text-rail-ink relative overflow-hidden rounded-[2rem] px-6 py-14 sm:px-12 lg:px-16 lg:py-20">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -top-40 right-0 size-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(91,124,255,0.35),transparent)]"
+            />
+            <h2 className={`${H2} relative max-w-3xl text-white`}>Mitgliederdaten gehören nicht in eine Excel-Datei im E-Mail-Postfach.</h2>
+            <div className="relative mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {SECURITY.map((s) => (
                 <div key={s.title}>
-                  <s.icon className="size-6 opacity-90" />
-                  <h3 className="mt-4 font-semibold">{s.title}</h3>
-                  <p className="text-rail-ink/75 mt-2 leading-relaxed">{s.text}</p>
+                  <span className="flex size-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+                    <s.icon className="size-5 text-[#9fb4ff]" aria-hidden />
+                  </span>
+                  <h3 className="mt-4 font-semibold text-white">{s.title}</h3>
+                  <p className="text-rail-ink/75 mt-1.5 leading-relaxed">{s.text}</p>
                 </div>
               ))}
             </div>
@@ -285,103 +574,109 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
         </section>
 
         {/* Getting started: a real sequence */}
-        <section className="mx-auto max-w-6xl px-4 pt-24 sm:px-8">
-          <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">So startet ihr</h2>
-          <ol className="mt-10 grid gap-8 md:grid-cols-3">
+        <section className={`${SECTION} pb-20 lg:pb-28`}>
+          <div className="mx-auto max-w-3xl text-center">
+            <h2 className={H2}>In drei Schritten startklar.</h2>
+          </div>
+          <ol className="mt-12 grid gap-5 md:grid-cols-3">
             {STEPS.map((step, i) => (
-              <li key={step.title} className="flex gap-4">
-                <span className="border-loden text-loden flex size-10 shrink-0 items-center justify-center rounded-full border-2 font-semibold" aria-hidden>
+              <li key={step.title} className="bg-surface border-line rounded-3xl border p-7">
+                <span className={`${DISPLAY} bg-loden flex size-10 items-center justify-center rounded-full font-bold text-white`} aria-hidden>
                   {i + 1}
                 </span>
-                <div>
-                  <h3 className="text-lg font-semibold">{step.title}</h3>
-                  <p className="text-muted mt-1 leading-relaxed">{step.text}</p>
-                </div>
+                <h3 className={`${DISPLAY} mt-5 text-xl font-bold tracking-tight`}>{step.title}</h3>
+                <p className="text-muted mt-2 leading-relaxed">{step.text}</p>
               </li>
             ))}
           </ol>
         </section>
 
         {/* Pricing */}
-        <section id="preise" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-24 sm:px-8">
-          <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">Preise</h2>
-          <p className="text-muted mt-3 max-w-2xl">
-            Ein Jahrespreis pro Verein, unabhängig davon, wie viele aus dem Vorstand mitarbeiten. Alle Preise inklusive Umsatzsteuer.
-          </p>
-          {plans.length === 0 ? (
-            <p className="mt-8 text-lg">Die Preise richten sich nach der Größe eures Vereins – fragt uns einfach an.</p>
-          ) : (
-            <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {plans.map((p) => (
-                <div
-                  key={p.id}
-                  className={`bg-surface flex flex-col rounded-lg border p-6 ${p.highlighted ? "border-loden ring-loden/20 ring-4" : "border-line"}`}
-                >
-                  <p className="flex items-center justify-between gap-2 font-semibold">
-                    {p.name}
-                    {p.highlighted && <span className="bg-loden-soft text-loden rounded px-2 py-0.5 text-xs">Empfohlen</span>}
-                  </p>
-                  <p className="mt-4">
-                    {p.priceCents == null ? (
-                      <span className="text-2xl font-semibold">auf Anfrage</span>
-                    ) : (
-                      <>
-                        <span className="text-[36px] font-semibold tracking-tight">{formatEur(p.priceCents / 100).replace(",00", "")}</span>
-                        <span className="text-muted"> / Jahr</span>
-                      </>
-                    )}
-                  </p>
-                  {p.description && <p className="text-muted mt-2 text-sm">{p.description}</p>}
-                  <ul className="mt-6 flex-1 space-y-2 text-[15px]">
-                    <li className="flex gap-2">
-                      <Check className="text-loden mt-0.5 size-4 shrink-0" /> {p.maxMembers ? `bis ${p.maxMembers} Mitglieder` : "unbegrenzt viele Mitglieder"}
-                    </li>
-                    <li className="flex gap-2">
-                      <Check className="text-loden mt-0.5 size-4 shrink-0" />{" "}
-                      {p.maxUsers ? `${p.maxUsers} Vorstandszugänge` : "unbegrenzt viele Vorstandszugänge"}
-                    </li>
-                    <li className="flex gap-2">
-                      <Check className="text-loden mt-0.5 size-4 shrink-0" /> {p.modules.map((m) => MODULE_LABELS[m]).join(", ")}
-                    </li>
-                    <li className="flex gap-2">
-                      <Check className="text-loden mt-0.5 size-4 shrink-0" /> Eigene Adresse und Erscheinungsbild
-                    </li>
-                  </ul>
-                  <a
-                    href={`/?paket=${p.id}#anfrage`}
-                    className={`mt-6 inline-flex h-10 items-center justify-center rounded-md px-4 font-medium ${p.highlighted ? "bg-loden hover:bg-loden-strong text-white" : "border-line hover:border-loden border"}`}
-                  >
-                    {p.name} anfragen
-                  </a>
-                </div>
-              ))}
+        <section id="preise" className="bg-surface border-line scroll-mt-16 border-y">
+          <div className={`${SECTION} py-20 lg:py-28`}>
+            <div className="mx-auto max-w-3xl text-center">
+              <h2 className={H2}>Ein Preis pro Verein.</h2>
+              <p className={LEAD}>Im Jahr, unabhängig davon, wie viele aus dem Vorstand mitarbeiten. Alle Preise inklusive Umsatzsteuer.</p>
             </div>
-          )}
+            {plans.length === 0 ? (
+              <p className="mt-10 text-center text-lg">Die Preise richten sich nach der Größe eures Vereins. Fragt uns einfach an.</p>
+            ) : (
+              <div className="mt-12 grid items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {plans.map((p) => {
+                  const hi = p.highlighted;
+                  return (
+                    <div
+                      key={p.id}
+                      className={`bg-paper relative flex flex-col rounded-3xl p-8 ${hi ? "ring-loden shadow-[0_30px_60px_-30px_var(--loden)] ring-2" : "border-line border"}`}
+                    >
+                      {hi && <span className="bg-loden absolute -top-3 left-8 rounded-full px-3 py-1 text-xs font-semibold text-white">Empfohlen</span>}
+                      <p className={`${DISPLAY} text-xl font-bold tracking-tight`}>{p.name}</p>
+                      {p.description && <p className="text-muted mt-1 text-sm">{p.description}</p>}
+                      <p className="mt-6">
+                        {p.priceCents == null ? (
+                          <span className={`${DISPLAY} text-4xl font-extrabold tracking-tight`}>auf Anfrage</span>
+                        ) : (
+                          <>
+                            <span className={`${DISPLAY} text-5xl leading-none font-extrabold tracking-tight`}>
+                              {formatEur(p.priceCents / 100).replace(",00", "")}
+                            </span>
+                            <span className="text-muted"> / Jahr</span>
+                          </>
+                        )}
+                      </p>
+                      <ul className="mt-7 flex-1 space-y-3 text-[15px]">
+                        {[
+                          p.maxMembers ? `bis ${p.maxMembers} Mitglieder` : "unbegrenzt viele Mitglieder",
+                          p.maxUsers ? `${p.maxUsers} Vorstandszugänge` : "unbegrenzt viele Vorstandszugänge",
+                          p.modules.map((m) => MODULE_LABELS[m]).join(", "),
+                          "Eigene Adresse und Erscheinungsbild",
+                        ].map((line) => (
+                          <li key={line} className="flex gap-3">
+                            <Check className="text-loden mt-0.5 size-4 shrink-0" strokeWidth={3} aria-hidden /> {line}
+                          </li>
+                        ))}
+                      </ul>
+                      <a
+                        href={`/?paket=${p.id}#anfrage`}
+                        className={`mt-8 inline-flex h-11 items-center justify-center rounded-full px-5 font-semibold ${
+                          hi ? "bg-loden hover:bg-loden-strong text-white" : "border-line hover:border-loden border"
+                        }`}
+                      >
+                        {p.name} anfragen
+                      </a>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </section>
 
         {/* FAQ */}
-        <section id="fragen" className="border-line bg-surface scroll-mt-16 border-y">
-          <div className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
+        <section id="fragen" className={`${SECTION} scroll-mt-16 py-20 lg:py-28`}>
+          <div className="grid gap-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
             <div>
-              <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">Häufige Fragen</h2>
-              <div className="divide-line border-line mt-8 divide-y border-y">
+              <h2 className={H2}>Häufige Fragen</h2>
+              <div className="mt-8 space-y-3">
                 {FAQ.map(([q, a]) => (
-                  <details key={q} className="group py-4">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
+                  <details key={q} className="border-line group rounded-2xl border px-6 py-4 open:bg-[var(--surface)]">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-medium">
                       {q}
-                      <span className="text-loden text-xl transition-transform group-open:rotate-45" aria-hidden>
+                      <span className="text-loden text-2xl transition-transform group-open:rotate-45" aria-hidden>
                         +
                       </span>
                     </summary>
-                    <p className="text-muted mt-3 leading-relaxed">{a}</p>
+                    <p className="text-muted mt-3 max-w-2xl leading-relaxed">{a}</p>
                   </details>
                 ))}
               </div>
             </div>
-            <aside className="bg-rail text-rail-ink h-fit rounded-lg p-6">
-              <BookOpen className="size-6 opacity-90" aria-hidden />
-              <h2 className="mt-4 text-xl font-semibold">Anleitungen für jede Aufgabe</h2>
-              <p className="text-rail-ink/75 mt-2 leading-relaxed">Schritt für Schritt und mit Bildern – für Vorstand und Mitglieder, öffentlich lesbar.</p>
+            <aside className="bg-loden-soft h-fit rounded-3xl p-8">
+              <span className="bg-paper text-loden flex size-11 items-center justify-center rounded-xl">
+                <BookOpen className="size-5" aria-hidden />
+              </span>
+              <h2 className={`${DISPLAY} mt-5 text-xl font-bold tracking-tight`}>Anleitungen für jede Aufgabe</h2>
+              <p className="text-muted mt-2 leading-relaxed">Schritt für Schritt und mit Bildern, für Vorstand und Mitglieder, öffentlich lesbar.</p>
               <ul className="mt-5 space-y-2">
                 {(
                   [
@@ -392,42 +687,44 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
                   ] as const
                 ).map(([slug, label]) => (
                   <li key={slug}>
-                    <a href={wikiUrl(`/${slug}`)} className="underline-offset-4 hover:underline">
+                    <a href={wikiUrl(`/${slug}`)} className="text-loden underline-offset-4 hover:underline">
                       {label}
                     </a>
                   </li>
                 ))}
               </ul>
-              <a href={wikiUrl("/")} className="bg-rail-ink text-rail mt-6 inline-flex h-10 items-center rounded-md px-4 font-medium">
+              <a href={wikiUrl("/")} className="bg-loden hover:bg-loden-strong mt-6 inline-flex h-10 items-center rounded-full px-5 font-medium text-white">
                 Zur Hilfe
               </a>
             </aside>
           </div>
         </section>
 
-        {/* Inquiry + login */}
-        <section className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 py-24 sm:px-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
-          <div id="anfrage" className="scroll-mt-20">
-            <h2 className="text-[32px] leading-tight font-semibold tracking-[-0.015em]">Zugang für euren Verein anfragen</h2>
-            <p className="text-muted mt-3 mb-8 max-w-xl">
-              Wir melden uns innerhalb weniger Tage, richten euren Bereich ein und helfen beim Import der Mitgliederliste.
-            </p>
-            <InquiryForm token={formToken()} plans={plans.map((p) => ({ id: p.id, name: p.name }))} planId={planId} />
-          </div>
-          <aside id="anmelden" className="border-line bg-surface h-fit scroll-mt-20 rounded-lg border p-6">
-            <h2 className="text-lg font-semibold">Schon dabei?</h2>
-            <p className="text-muted mt-1 mb-5 text-sm">Gib die Adresse eures Vereins ein, wir bringen dich zur Anmeldung.</p>
-            <ClubFinderForm notFound={notFound} />
-            {settings.email && (
-              <p className="text-muted mt-6 text-sm">
-                Fragen? Schreib an{" "}
-                <a href={`mailto:${settings.email}`} className="text-loden hover:underline">
-                  {settings.email}
-                </a>
-                .
+        {/* Inquiry + login, as the closing band */}
+        <section className={`${SECTION} pb-20 lg:pb-28`}>
+          <div className="bg-surface border-line grid grid-cols-1 gap-10 rounded-[2rem] border p-6 sm:p-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:p-14">
+            <div id="anfrage" className="scroll-mt-24">
+              <h2 className={H2}>Zugang für euren Verein anfragen</h2>
+              <p className={`${LEAD} mb-8 max-w-xl`}>
+                Wir melden uns innerhalb weniger Tage, richten euren Bereich ein und helfen beim Import der Mitgliederliste.
               </p>
-            )}
-          </aside>
+              <InquiryForm token={formToken()} plans={plans.map((p) => ({ id: p.id, name: p.name }))} planId={planId} />
+            </div>
+            <aside id="anmelden" className="border-line bg-paper h-fit scroll-mt-24 rounded-3xl border p-7">
+              <h2 className={`${DISPLAY} text-xl font-bold tracking-tight`}>Schon dabei?</h2>
+              <p className="text-muted mt-1 mb-5 text-sm">Gib die Adresse eures Vereins ein, wir bringen dich zur Anmeldung.</p>
+              <ClubFinderForm notFound={notFound} />
+              {settings.email && (
+                <p className="text-muted mt-6 text-sm">
+                  Fragen? Schreib an{" "}
+                  <a href={`mailto:${settings.email}`} className="text-loden hover:underline">
+                    {settings.email}
+                  </a>
+                  .
+                </p>
+              )}
+            </aside>
+          </div>
         </section>
       </main>
       <SiteFooter />
