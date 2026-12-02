@@ -9,7 +9,7 @@ const email = `zweitadmin${stamp}@demo.at`;
 const name = `Zora Zweit ${stamp}`;
 
 test.afterAll(async () => {
-  await db.user.deleteMany({ where: { email } });
+  await db.user.deleteMany({ where: { email: { in: [email, `offen${stamp}@demo.at`] } } });
   await db.$disconnect();
 });
 
@@ -48,4 +48,26 @@ test("Ein Vereins-Admin kann einen anderen nicht herabstufen; die Rolle gibt man
   expect((await db.user.findUniqueOrThrow({ where: { id: second.id } })).role).toBe("VORSTAND");
   expect(await db.session.count({ where: { userId: second.id } })).toBe(0);
   expect((await db.user.findUniqueOrThrow({ where: { id: obfrau.id } })).role).toBe("ADMIN");
+});
+
+test("Eine noch offene Admin-Einladung lässt sich zurücknehmen", async ({ page }) => {
+  const obfrau = await db.user.findUniqueOrThrow({ where: { email: "obfrau@demo.at" } });
+  // invited as admin to a mistyped address: nobody has set a password yet
+  const invited = await db.user.create({ data: { email: `offen${stamp}@demo.at`, name: `Otto Offen ${stamp}`, role: "ADMIN", clubId: obfrau.clubId } });
+  await db.token.create({
+    data: { userId: invited.id, purpose: "PASSWORD_SETUP", tokenHash: `test-${stamp}`, expiresAt: new Date(Date.now() + 7 * 86_400_000) },
+  });
+
+  await login(page, CLUB, "obfrau@demo.at");
+  await page.goto(`${CLUB}/einstellungen`);
+  const row = page.getByRole("listitem").filter({ hasText: invited.name });
+  await expect(row.getByText("Einladung offen")).toBeVisible();
+  // an open invitation does not count as someone to hand over to
+  await expect(page.getByRole("button", { name: "Admin-Rolle abgeben" })).toHaveCount(0);
+  await row.getByLabel(`Rolle von ${invited.name}`).selectOption("MITGLIED");
+  await row.getByRole("button", { name: "Ändern" }).click();
+  await expect(page.getByText(`Zugang von ${invited.name} entfernt.`)).toBeVisible();
+  expect(await db.user.count({ where: { id: invited.id } })).toBe(0);
+  // the link in the wrong mailbox is worthless now
+  expect(await db.token.count({ where: { tokenHash: `test-${stamp}` } })).toBe(0);
 });

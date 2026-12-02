@@ -94,3 +94,55 @@ test("Versandprotokoll ist nur im eigenen Verein und nur für Berechtigte sichtb
     await db.emailLog.delete({ where: { id: foreign.id } });
   }
 });
+
+test("Einladung zur Versammlung: Tag und Zahl stehen bei der Versammlung, das Protokoll ist verlinkt", async ({ page }) => {
+  const meeting = await db.meeting.create({
+    data: { clubId, title: `Versand-GV ${stamp}`, startsAt: new Date(Date.now() + 30 * 86_400_000), agenda: "1. Begrüßung", location: "Probelokal" },
+  });
+  try {
+    const expected = await db.member.count({ where: { clubId, status: { in: ["AKTIV", "PASSIV", "EHRENMITGLIED"] } } });
+    const failing = await db.member.count({ where: { clubId, status: { in: ["AKTIV", "PASSIV", "EHRENMITGLIED"] }, email: { endsWith: "@fehler.invalid" } } });
+    await login(page, CLUB, "obfrau@demo.at");
+    await page.goto(`${CLUB}/versammlungen/${meeting.id}`);
+    await page.getByLabel("Betreff").fill(`Einladung ${stamp}`);
+    await page.getByRole("button", { name: "Einladung senden" }).click();
+    await expect(page.getByTestId("invitation-sent")).toContainText(`an ${expected - failing} Mitglieder`);
+    const log = await db.emailLog.findFirstOrThrow({ where: { clubId, subject: `Einladung ${stamp}` } });
+    expect([log.kind, log.meetingId, log.total, log.recipients, !!log.finishedAt]).toEqual(["MEETING", meeting.id, expected, expected - failing, true]);
+    const saved = await db.meeting.findUniqueOrThrow({ where: { id: meeting.id } });
+    // the day of the invitation is the day the mailing was created, the number is the mailing's
+    expect(saved.invitationSentAt?.getTime()).toBe(log.sentAt.getTime());
+    expect(saved.invitationCount).toBe(expected - failing);
+    await page.getByRole("link", { name: "Versandprotokoll" }).click();
+    await expect(page.getByRole("heading", { name: `Einladung ${stamp}` })).toBeVisible();
+    await expect(page.getByText(/Einladung zur Versammlung vom/)).toBeVisible();
+  } finally {
+    await db.meeting.delete({ where: { id: meeting.id } });
+  }
+});
+
+test("Nachricht an ein einzelnes Mitglied steht im Protokoll; schlägt sie fehl, bleibt das Formular stehen", async ({ page }) => {
+  const gerda = await db.member.findFirstOrThrow({ where: { clubId, firstName: "Gerda", lastName: `Versand ${stamp}` } });
+  await login(page, CLUB, "obfrau@demo.at");
+  await page.goto(`${CLUB}/mitglieder/${gerda.id}/nachricht`);
+  await page.getByLabel("Betreff").fill(`Einzeln ${stamp}`);
+  await page.getByLabel("Nachricht").fill("Hallo {{vorname}}, bitte melde dich.");
+  await page.getByRole("button", { name: "Senden" }).click();
+  await expect(page.getByText("Nachricht gesendet.")).toBeVisible();
+  const log = await db.emailLog.findFirstOrThrow({ where: { clubId, subject: `Einzeln ${stamp}` }, include: { deliveries: true } });
+  expect([log.kind, log.total, log.recipients, log.failed, !!log.finishedAt]).toEqual(["SINGLE", 1, 1, 0, true]);
+  expect(log.deliveries.map((d) => [d.memberId, d.status])).toEqual([[gerda.id, "SENT"]]);
+  await page.goto(`${CLUB}/nachrichten/versand/${log.id}`);
+  await expect(page.getByText(/Nachricht an ein Mitglied vom/)).toBeVisible();
+  await expect(page.getByRole("row", { name: /Gerda Versand/ }).getByText("Gesendet")).toBeVisible();
+
+  await db.member.update({ where: { id: gerda.id }, data: { email: `gerda${stamp}@fehler.invalid` } });
+  await page.goto(`${CLUB}/mitglieder/${gerda.id}/nachricht`);
+  await page.getByLabel("Betreff").fill(`Einzeln zwei ${stamp}`);
+  await page.getByLabel("Nachricht").fill("Zweiter Versuch.");
+  await page.getByRole("button", { name: "Senden" }).click();
+  await expect(page.getByText(/Die E-Mail konnte nicht gesendet werden/)).toBeVisible();
+  await expect(page.getByLabel("Nachricht")).toHaveValue("Zweiter Versuch.");
+  const failed = await db.emailLog.findFirstOrThrow({ where: { clubId, subject: `Einzeln zwei ${stamp}` } });
+  expect([failed.kind, failed.recipients, failed.failed]).toEqual(["SINGLE", 0, 1]);
+});

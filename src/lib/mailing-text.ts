@@ -16,6 +16,11 @@ export function mailingSummary(result: MailingNumbers, what = "Nachricht"): { te
   return { text: `${what} an ${people(result.sent)} gesendet.`, tone: "success", done: true };
 }
 
-export const MAILING_KIND_LABELS = { CIRCULAR: "Rundschreiben", EVENT: "Einladung zum Termin", MEETING: "Einladung zur Versammlung" } as const;
+export const MAILING_KIND_LABELS = {
+  CIRCULAR: "Rundschreiben",
+  EVENT: "Einladung zum Termin",
+  MEETING: "Einladung zur Versammlung",
+  SINGLE: "Nachricht an ein Mitglied",
+} as const;
 
 export const DELIVERY_LABELS = { PENDING: "Wartet", SENDING: "Wird gesendet", SENT: "Gesendet", FAILED: "Fehlgeschlagen" } as const;

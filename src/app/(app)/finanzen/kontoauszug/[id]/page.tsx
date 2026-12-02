@@ -77,9 +77,10 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
             >
               {open.map((e) => {
                 const debit = e.matchKind === "debit" ? debitItems.get(e.debitItemId ?? "") : undefined;
-                const preset =
-                  e.matchKind === "invoice" ? `invoice:${e.invoiceId}` : e.matchKind === "fee" ? `fee:${e.memberId}` : e.matchKind === "debit" ? "ignore" : "";
                 const incoming = e.amountCents > 0;
+                // a return that is not recorded yet stays open: ignoring it would leave the fee paid
+                const settled = e.matchKind === "debit" && (incoming || !!debit?.returnedAt);
+                const preset = e.matchKind === "invoice" ? `invoice:${e.invoiceId}` : e.matchKind === "fee" ? `fee:${e.memberId}` : settled ? "ignore" : "";
                 return (
                   <tr key={e.id} className={preset ? "bg-ok-soft/40" : undefined}>
                     <Td className="text-muted whitespace-nowrap">{formatDate(e.bookingDate)}</Td>

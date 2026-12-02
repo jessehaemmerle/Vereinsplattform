@@ -403,6 +403,8 @@ enum MailingKind {
   CIRCULAR
   EVENT
   MEETING
+  /// one message to one member, from the member's page
+  SINGLE
 }
 
 enum DeliveryStatus {
@@ -437,7 +439,8 @@ model EmailLog {
   @@index([clubId, sentAt])
 }
 
-/// One recipient of a mailing. Deleting the member deletes the line; the numbers on the mailing stay.
+/// One recipient of a mailing. Deleting the member deletes the line (it holds the address); the numbers on the
+/// mailing are counted from the lines again with the next attempt.
 model EmailDelivery {
   id        String         @id @default(cuid())
   logId     String

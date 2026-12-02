@@ -13,6 +13,7 @@ import {
   pickFeeYear,
   suggestMatches,
   type Collected,
+  type DebitLinesSeen,
   type OpenFee,
   type OpenInvoice,
 } from "@/lib/bank-statement";
@@ -48,8 +49,8 @@ export async function openTargets(club: Club) {
 }
 
 /** Collections of booked direct debits around the dates of these statement lines. */
-async function collectedDebits(clubId: string, entries: { bookingDate: Date }[]): Promise<Collected[]> {
-  if (!entries.length) return [];
+async function collectedDebits(clubId: string, entries: { bookingDate: Date }[]): Promise<{ collected: Collected[]; seen: DebitLinesSeen }> {
+  if (!entries.length) return { collected: [], seen: {} };
   const times = entries.map((e) => e.bookingDate.getTime());
   const items = await db.directDebitItem.findMany({
     where: {
@@ -61,7 +62,25 @@ async function collectedDebits(clubId: string, entries: { bookingDate: Date }[])
     },
     include: { run: { select: { collectionDate: true } } },
   });
-  return items.map((i) => ({ itemId: i.id, iban: i.iban, amountCents: i.amountCents, date: i.run.collectionDate, refs: [i.endToEndId, i.mandateRef] }));
+  // lines of these collections that an earlier statement brought: each collection explains one credit and one return
+  const known = await db.bankEntry.findMany({
+    where: { clubId, debitItemId: { in: items.map((i) => i.id) } },
+    select: { debitItemId: true, amountCents: true },
+  });
+  return {
+    collected: items.map((i) => ({
+      itemId: i.id,
+      iban: i.iban,
+      amountCents: i.amountCents,
+      date: i.run.collectionDate,
+      refs: [i.endToEndId],
+      mandate: i.mandateRef,
+    })),
+    seen: {
+      credit: known.filter((k) => k.amountCents > 0).map((k) => k.debitItemId!),
+      back: known.filter((k) => k.amountCents < 0).map((k) => k.debitItemId!),
+    },
+  };
 }
 
 /** Reads the file, skips lines imported before, stores the rest with a suggestion. */
@@ -77,7 +96,8 @@ export async function importStatement(club: Club, fileName: string, bytes: Uint8
   const targets = await openTargets(club);
   // Lines of a direct debit that is already booked (collection or its return) must not be offered as a payment
   // again: after a return the fee is open, and the collection line would look like the member paying it.
-  const debits = debitLines(fresh, await collectedDebits(club.id, fresh));
+  const { collected, seen: seenDebits } = await collectedDebits(club.id, fresh);
+  const debits = debitLines(fresh, collected, seenDebits);
   const others = suggestMatches(
     fresh.filter((_, i) => !debits[i]),
     targets.invoices,

@@ -169,23 +169,41 @@ export async function changeRole(formData: FormData) {
       await flash("Deine eigene Rolle kannst du hier nicht ändern. Die Admin-Rolle gibst du mit „Admin-Rolle abgeben“ ab.", "error");
       return;
     }
-    const target = await db.user.findFirst({ where: { id, clubId: user.clubId }, include: { member: true } });
+    const target = await db.user.findFirst({ where: { id, clubId: user.clubId, isPlatformAdmin: false }, include: { member: true } });
     if (!target) return;
     // Admins are equals: one must not be able to demote or remove another (and so take the club over).
     // An admin gives the role up themself; if that is not possible any more, the platform operator steps in.
-    if (target.role === "ADMIN" && !user.impersonating) {
-      await flash(`${target.name} ist Vereins-Admin. Diese Rolle kann nur die Person selbst abgeben oder der Plattform-Betreiber ändern.`, "error");
+    // An invitation nobody has accepted yet (no password) is not an admin so far and can be taken back.
+    const protectedAdmin = `${target.name} ist Vereins-Admin. Diese Rolle kann nur die Person selbst abgeben oder der Plattform-Betreiber ändern.`;
+    if (target.role === "ADMIN" && target.passwordHash && !user.impersonating) {
+      await flash(protectedAdmin, "error");
       return;
     }
+    // the same test again at the moment of writing: the person may have become an admin in between
+    const stillAllowed = {
+      id,
+      clubId: user.clubId,
+      isPlatformAdmin: false,
+      ...(user.impersonating ? {} : { NOT: { role: "ADMIN" as const, passwordHash: { not: null } } }),
+    };
     if (role === "MITGLIED" && !target.member) {
-      // a board login without member record cannot become a plain member – remove access instead
-      await db.user.delete({ where: { id } });
-      await flash(`Zugang von ${target.name} entfernt.`);
+      // a board login without member record cannot become a plain member – remove access instead (its open links go with it)
+      const { count } = await db.user.deleteMany({ where: stillAllowed });
+      if (count) await logActivity({ clubId: user.clubId, userId: user.id, action: "role_changed", detail: `${target.name}: Zugang entfernt` });
+      await flash(count ? `Zugang von ${target.name} entfernt.` : protectedAdmin, count ? "success" : "error");
       return;
     }
     // a member login that becomes a board login counts against the license like an invited one
     if (target.role === "MITGLIED" && role !== "MITGLIED") await assertUserCapacity(user.clubId);
-    await db.$transaction([db.user.update({ where: { id }, data: { role } }), db.session.deleteMany({ where: { userId: id } })]);
+    const changed = await db.$transaction(async (tx) => {
+      const { count } = await tx.user.updateMany({ where: stillAllowed, data: { role } });
+      if (count) await tx.session.deleteMany({ where: { userId: id } });
+      return count > 0;
+    });
+    if (!changed) {
+      await flash(protectedAdmin, "error");
+      return;
+    }
     await logActivity({ clubId: user.clubId, userId: user.id, action: "role_changed", detail: `${target.name}: ${ROLE_LABELS[role]}` });
     await flash(role === "MITGLIED" ? `${target.name} hat nur noch Zugang zum Mitgliederbereich.` : `${target.name} ist jetzt ${ROLE_LABELS[role]}.`);
   });

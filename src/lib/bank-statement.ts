@@ -1,7 +1,17 @@
 import { createHash } from "node:crypto";
 
 /** One booking line of a bank statement. amountCents > 0 = money in. */
-export type StatementEntry = { bookingDate: Date; amountCents: number; name: string | null; iban: string | null; text: string | null };
+export type StatementEntry = {
+  bookingDate: Date;
+  amountCents: number;
+  name: string | null;
+  iban: string | null;
+  text: string | null;
+  /** References the bank reports next to the text (end-to-end id, mandate). Not part of the line's identity. */
+  refs?: string | null;
+  /** Account of the other side of the booking, where the bank names both (a returned debit keeps the roles of the collection). */
+  otherIban?: string | null;
+};
 
 const decodeXml = (s: string) =>
   s
@@ -62,12 +72,18 @@ export function parseCamt(xml: string): StatementEntry[] {
       const party = tag(tag(part, "RltdPties") ?? "", credit ? "Dbtr" : "Cdtr");
       const account = tag(tag(part, "RltdPties") ?? "", credit ? "DbtrAcct" : "CdtrAcct");
       const remittance = [...tags(tag(part, "RmtInf") ?? "", "Ustrd").map(text), text(tag(tag(part, "CdtrRefInf") ?? "", "Ref"))].filter(Boolean).join(" ");
+      const other = tag(tag(part, "RltdPties") ?? "", credit ? "CdtrAcct" : "DbtrAcct");
+      const refs = [text(tag(tag(part, "Refs") ?? "", "EndToEndId")), text(tag(tag(part, "Refs") ?? "", "MndtId"))]
+        .filter((r) => r && r !== "NOTPROVIDED")
+        .join(" ");
       out.push({
         bookingDate: date,
         amountCents: credit ? Math.abs(amount) : -Math.abs(amount),
         name: party ? text(tag(party, "Nm")) : null,
         iban: account ? text(tag(account, "IBAN")) : null,
         text: remittance || text(tag(ntry, "AddtlNtryInf")),
+        refs: refs || null,
+        otherIban: other ? text(tag(other, "IBAN")) : null,
       });
     }
   }
@@ -223,32 +239,71 @@ const words = (s: string) =>
     .filter(Boolean);
 
 /** A collection of a booked direct debit: its money is in the cash book already (and taken back again if it was returned). */
-export type Collected = { itemId: string; iban: string; amountCents: number; date: Date; refs: string[] };
+export type Collected = {
+  itemId: string;
+  iban: string;
+  amountCents: number;
+  date: Date;
+  /** names this one collection (end-to-end id) */
+  refs: string[];
+  /** names the member's mandate: the same for every collection from this member */
+  mandate?: string | null;
+};
+/** Collections whose credit or return line is known from an earlier statement. */
+export type DebitLinesSeen = { credit?: Iterable<string>; back?: Iterable<string> };
 
 const DAY = 86_400_000;
 
 /**
  * Statement lines that are a direct debit of the club: the credit of the collection, or its return (negative).
- * Certain when the line names the collection (end-to-end or mandate reference); otherwise the account, the
+ * Certain when the line names the collection (end-to-end id); otherwise the account or the mandate, the
  * exact amount and a date close to the collection (returns may come up to eight weeks later). Each collection
- * explains one credit and one return at most, so a transfer the member makes after a return is not swallowed.
+ * explains one credit and one return at most – across statements, see `seen` – so a transfer the member makes
+ * after a return is not swallowed. Lines that name their collection are placed first; of several collections
+ * that fit by account, the one the date points to wins.
  */
-export function debitLines(entries: StatementEntry[], collected: Collected[]): (Collected | null)[] {
-  const used = { credit: new Set<string>(), back: new Set<string>() };
-  return entries.map((e) => {
-    const side = e.amountCents > 0 ? used.credit : used.back;
+export function debitLines(entries: StatementEntry[], collected: Collected[], seen: DebitLinesSeen = {}): (Collected | null)[] {
+  const used = { credit: new Set(seen.credit ?? []), back: new Set(seen.back ?? []) };
+  const sideOf = (e: StatementEntry) => (e.amountCents > 0 ? used.credit : used.back);
+  const out: (Collected | null)[] = entries.map(() => null);
+  const take = (i: number, hit: Collected) => {
+    sideOf(entries[i]).add(hit.itemId);
+    out[i] = hit;
+  };
+  const refs = collected.map((c) => ({ c, keys: c.refs.map(squash).filter((r) => r.length >= 8) }));
+
+  entries.forEach((e, i) => {
+    const hay = squash(`${e.text ?? ""} ${e.refs ?? ""}`);
     const amount = Math.abs(e.amountCents);
-    const hay = squash(e.text ?? "");
-    const iban = e.iban ? squash(e.iban) : null;
-    const days = (c: Collected) => (e.bookingDate.getTime() - c.date.getTime()) / DAY;
-    const free = collected.filter((c) => c.amountCents === amount && !side.has(c.itemId));
-    const hit =
-      free.find((c) => c.refs.some((r) => squash(r).length >= 8 && hay.includes(squash(r)))) ??
-      free.find((c) => iban !== null && squash(c.iban) === iban && days(c) >= -3 && days(c) <= (e.amountCents > 0 ? 5 : 60));
-    if (!hit) return null;
-    side.add(hit.itemId);
-    return hit;
+    // the longest reference found is the one meant: "…-1" is also the beginning of "…-10"
+    let best: { c: Collected; length: number } | null = null;
+    for (const { c, keys } of refs) {
+      if (c.amountCents !== amount) continue;
+      for (const key of keys) if (hay.includes(key) && (!best || key.length > best.length)) best = { c, length: key.length };
+    }
+    if (best && !sideOf(e).has(best.c.itemId)) take(i, best.c);
   });
+
+  entries.forEach((e, i) => {
+    if (out[i]) return;
+    const ibans = [e.iban, e.otherIban].filter((x): x is string => !!x).map(squash);
+    const hay = squash(`${e.text ?? ""} ${e.refs ?? ""}`);
+    const sameAccount = (c: Collected) => ibans.includes(squash(c.iban)) || (!!c.mandate && squash(c.mandate).length >= 8 && hay.includes(squash(c.mandate)));
+    const amount = Math.abs(e.amountCents);
+    const credit = e.amountCents > 0;
+    const days = (c: Collected) => (e.bookingDate.getTime() - c.date.getTime()) / DAY;
+    const fits = collected.filter(
+      (c) => c.amountCents === amount && !sideOf(e).has(c.itemId) && sameAccount(c) && days(c) >= -3 && days(c) <= (credit ? 5 : 60),
+    );
+    if (!fits.length) return;
+    // a credit belongs to the collection nearest in time, a return to the last collection before it
+    const rank = (c: Collected) => (credit ? Math.abs(days(c)) : days(c) >= 0 ? days(c) : 1000 - days(c));
+    take(
+      i,
+      fits.reduce((a, b) => (rank(b) < rank(a) ? b : a)),
+    );
+  });
+  return out;
 }
 
 /**

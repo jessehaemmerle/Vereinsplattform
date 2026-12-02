@@ -1,4 +1,4 @@
-import { debitLines, type Collected, type StatementEntry } from "./bank-statement";
+import { debitLines, entryHash, parseCamt, type Collected, type StatementEntry } from "./bank-statement";
 import { describe, expect, it, vi } from "vitest";
 import { parseAmount, safePath, zf } from "./form";
 import { neutralize, csvResponse } from "./csv";
@@ -165,7 +165,14 @@ describe("cancellation amounts", async () => {
 
 describe("debitLines", () => {
   const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
-  const item: Collected = { itemId: "i1", iban: "AT61 1904 3002 3457 3201", amountCents: 4000, date: day("2026-03-10"), refs: ["DD-20260310-1", "MV-0007"] };
+  const item: Collected = {
+    itemId: "i1",
+    iban: "AT61 1904 3002 3457 3201",
+    amountCents: 4000,
+    date: day("2026-03-10"),
+    refs: ["DD-20260310-1"],
+    mandate: "MV-0007",
+  };
   const line = (date: string, amountCents: number, extra: Partial<StatementEntry> = {}): StatementEntry => ({
     bookingDate: day(date),
     amountCents,
@@ -191,5 +198,61 @@ describe("debitLines", () => {
     expect(debitLines([line("2026-03-10", 3900)], [item])[0]).toBeNull();
     expect(debitLines([line("2026-03-10", 4000, { iban: "AT021100000012345678" })], [item])[0]).toBeNull();
     expect(debitLines([line("2026-04-20", 4000, { iban: null, text: "SEPA-Lastschrift DD-20260310-1" })], [item])[0]?.itemId).toBe("i1");
+  });
+  it("remembers lines of earlier statements: after a return, the member's own transfer is not taken for the collection", () => {
+    const transfer = [line("2026-03-14", 4000)];
+    expect(debitLines(transfer, [item])[0]?.itemId).toBe("i1");
+    expect(debitLines(transfer, [item], { credit: ["i1"] })[0]).toBeNull();
+    expect(debitLines([line("2026-03-20", -4000)], [item], { credit: ["i1"] })[0]?.itemId).toBe("i1");
+    expect(debitLines([line("2026-03-20", -4000)], [item], { back: ["i1"] })[0]).toBeNull();
+  });
+  it("gives a return to the last collection before it when the member was collected twice", () => {
+    const second: Collected = { ...item, itemId: "i2", date: day("2026-04-10"), refs: ["DD-20260410-1"] };
+    for (const both of [
+      [item, second],
+      [second, item],
+    ]) {
+      expect(debitLines([line("2026-04-14", -4000)], both)[0]?.itemId).toBe("i2");
+      expect(debitLines([line("2026-03-20", -4000)], both)[0]?.itemId).toBe("i1");
+      expect(debitLines([line("2026-04-10", 4000)], both)[0]?.itemId).toBe("i2");
+    }
+  });
+  it("places lines that name their collection first, whatever the order in the file", () => {
+    const second: Collected = { ...item, itemId: "i2", date: day("2026-03-11"), refs: ["DD-20260311-1"] };
+    const found = debitLines([line("2026-03-11", 4000), line("2026-03-11", 4000, { text: "Einzug DD-20260310-1" })], [item, second]);
+    expect(found.map((f) => f?.itemId)).toEqual(["i2", "i1"]);
+  });
+  it("does not take collection 1 for collection 10 of the same run", () => {
+    const run = Array.from({ length: 12 }, (_, i): Collected => ({
+      itemId: `n${i + 1}`,
+      iban: `AT00 0000 0000 0000 00${10 + i}`,
+      amountCents: 4000,
+      date: day("2026-03-10"),
+      refs: [`DD-20260310-${i + 1}`],
+    }));
+    const found = debitLines(
+      [line("2026-03-10", 4000, { iban: null, text: "DD-20260310-10" }), line("2026-03-10", 4000, { iban: null, text: "DD-20260310-1" })],
+      run,
+    );
+    expect(found.map((f) => f?.itemId)).toEqual(["n10", "n1"]);
+  });
+  it("reads the references and both accounts of a camt line, without changing the identity of the line", () => {
+    const xml = `<Document><BkToCstmrStmt><Stmt><Ntry><Amt Ccy="EUR">40.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-03-13</Dt></BookgDt>
+      <NtryDtls><TxDtls><Refs><EndToEndId>DD-20260310-1</EndToEndId><MndtId>MV-0007</MndtId></Refs>
+      <RltdPties><Dbtr><Nm>Thomas Berger</Nm></Dbtr><DbtrAcct><Id><IBAN>AT611904300234573201</IBAN></Id></DbtrAcct><Cdtr><Nm>Musikverein</Nm></Cdtr><CdtrAcct><Id><IBAN>AT483200000012345864</IBAN></Id></CdtrAcct></RltdPties>
+      <RmtInf><Ustrd>Ruecklastschrift Mitgliedsbeitrag 2026</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry></Stmt></BkToCstmrStmt></Document>`;
+    const [entry] = parseCamt(xml);
+    expect(entry).toMatchObject({
+      amountCents: -4000,
+      iban: "AT483200000012345864",
+      otherIban: "AT611904300234573201",
+      refs: "DD-20260310-1 MV-0007",
+      text: "Ruecklastschrift Mitgliedsbeitrag 2026",
+    });
+    // found by the reference, and without it by the member's account on the other side
+    expect(debitLines([entry], [item])[0]?.itemId).toBe("i1");
+    expect(debitLines([{ ...entry, refs: null }], [item])[0]?.itemId).toBe("i1");
+    const plain = { ...entry, refs: undefined, otherIban: undefined };
+    expect(entryHash(entry, new Map())).toBe(entryHash(plain, new Map()));
   });
 });

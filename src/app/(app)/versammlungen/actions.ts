@@ -110,8 +110,6 @@ export async function sendInvitation(meetingId: string, _: FormState, formData: 
         values: { vorname: m.firstName, nachname: m.lastName, verein: user.club.name, datum: formatDateTime(meeting.startsAt), ort: meeting.location ?? "" },
       })),
     });
-    // the day the invitation went out counts for the notice period; the number follows the mailing
-    await db.meeting.update({ where: { id: meeting.id }, data: { invitationSentAt: new Date(), invitationCount: result.sent } });
     await logActivity({ clubId: user.clubId, userId: user.id, action: "meeting_invited", detail: `${meeting.title}: ${result.total}` });
     summary = mailingSummary(result, "Einladung");
   } catch (e) {

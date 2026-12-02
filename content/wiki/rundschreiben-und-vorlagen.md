@@ -24,7 +24,7 @@ Zu jedem Versand gibt es eine Liste aller Empfänger mit dem Stand: **Gesendet**
 - **Fehlgeschlagen:** Mit **Erneut senden** geht die Nachricht nur an die Personen, bei denen es nicht geklappt hat. Alle anderen bekommen nichts doppelt. War eine Adresse falsch, korrigiere sie zuerst beim Mitglied; der neue Versuch nimmt die aktuelle Adresse.
 - **Gesendet** heißt: an den Mail-Server übergeben. Ob die Nachricht im Postfach oder im Spam gelandet ist, sieht die Plattform nicht.
 
-Dasselbe Protokoll gibt es für Einladungen zu [Terminen](/termine-und-kalender) und [Versammlungen](/versammlungen). Wird ein Mitglied gelöscht, verschwindet seine Zeile aus den Protokollen; die Zahlen bleiben.
+Dasselbe Protokoll gibt es für Einladungen zu [Terminen](/termine-und-kalender) und [Versammlungen](/versammlungen) und für Nachrichten an ein einzelnes Mitglied. Wird ein Mitglied gelöscht, verschwindet seine Zeile aus den Protokollen. Ist ein Mitglied inzwischen ausgetreten, bekommt es bei einem neuen Versuch keine E-Mail mehr.
 
 ## Platzhalter
 

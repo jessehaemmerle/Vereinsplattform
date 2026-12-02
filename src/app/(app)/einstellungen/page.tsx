@@ -99,7 +99,7 @@ export default async function SettingsPage() {
                         </ActionButton>
                       )}
                     </div>
-                  ) : s.role === "ADMIN" && !user.impersonating ? (
+                  ) : s.role === "ADMIN" && s.passwordHash && !user.impersonating ? (
                     <div className="sm:text-right">
                       <Badge tone="loden">{ROLE_LABELS[s.role]}</Badge>
                       <p className="text-muted mt-1 text-xs">Kann die Rolle nur selbst abgeben</p>
