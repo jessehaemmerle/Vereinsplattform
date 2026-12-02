@@ -19,6 +19,7 @@ Unterstützt sind **camt.053** (XML) und der **CSV-Export** der meisten Banken:
 2. Die Plattform schlägt für jede eingehende Zahlung eine Zuordnung vor (grün hinterlegt):
    - **Rechnung**, wenn die Rechnungsnummer im Verwendungszweck steht und der Betrag stimmt.
    - **Mitgliedsbeitrag**, wenn IBAN oder Name des Mitglieds und der Betrag passen. Hat das Mitglied eine offene Beitragsrechnung, wird diese bezahlt.
+   - **Lastschrift**: Zeilen, die zu einem schon verbuchten [Lastschrift-Einzug](/lastschrift) gehören (der Einzug selbst oder seine Rückgabe), stehen auf **Ignorieren**, mit einem Hinweis auf die Lastschrift. Sie sind schon im Kassabuch. Ist eine Rückgabe dort noch nicht erfasst, sagt der Hinweis das dazu.
 3. Für die anderen Zeilen wählst du: **Als Einnahme/Ausgabe buchen** (mit Kategorie), **Ignorieren** (schon erfasst) oder **Später entscheiden**.
 4. **Zuordnungen übernehmen**.
 

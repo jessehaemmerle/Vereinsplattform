@@ -176,6 +176,62 @@ test("Rücklastschrift, deren Buchung inzwischen gelöscht wurde: keine Gegenbuc
   expect((await db.member.findUniqueOrThrow({ where: { id: bauer.id } })).feePaidYear).toBe(year);
 });
 
+test("Kontoauszug nach einer Rücklastschrift: Einzug und Rückgabe werden nicht noch einmal als Beitrag angeboten", async ({ page }) => {
+  await reset();
+  await login(page, CLUB, "kassier@demo.at");
+  await page.goto(`${CLUB}/finanzen/lastschrift`);
+  await page.getByLabel("Mitglieder vorab per E-Mail informieren").uncheck();
+  await page.getByRole("button", { name: /Lastschrift erstellen/ }).click();
+  await expect(page.getByText(/Lastschrift mit 2 Einzügen/)).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Als eingezogen verbuchen" }).click();
+  await expect(page.getByText(/Verbucht/)).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page
+    .getByRole("row", { name: /Thomas Berger/ })
+    .getByRole("button", { name: "Rücklastschrift" })
+    .click();
+  await expect(page.getByText(/Rücklastschrift für Thomas Berger erfasst/)).toBeVisible();
+
+  // the bank lists the collection, its return the day after, and the transfer Berger then makes himself
+  const item = await db.directDebitItem.findFirstOrThrow({ where: { run: { clubId }, name: "Thomas Berger" }, include: { run: true } });
+  const at = (days: number) => {
+    const d = new Date(item.run.collectionDate.getTime() + days * 86_400_000);
+    return `${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.${d.getUTCFullYear()}`;
+  };
+  const csv = [
+    "Buchungsdatum;Partnername;Partner IBAN;Betrag;Währung;Buchungs-Info",
+    `${at(0)};Thomas Berger;${item.iban};40,00;EUR;Mitgliedsbeitrag ${year}`,
+    `${at(1)};Thomas Berger;${item.iban};-40,00;EUR;Rücklastschrift mangels Deckung`,
+    `${at(2)};Thomas Berger;${item.iban};40,00;EUR;Beitrag ${year} jetzt überwiesen`,
+  ].join("\n");
+  await page.goto(`${CLUB}/finanzen/kontoauszug`);
+  await page.getByLabel("Kontoauszug").setInputFiles({ name: "ruecklastschrift.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+  await page.getByRole("button", { name: "Hochladen und zuordnen" }).click();
+  await expect(page.getByText("3 von 3 Zahlungen sind schon zugeordnet.", { exact: false })).toBeVisible();
+
+  const rows = page.getByRole("row", { name: /Thomas Berger/ });
+  await expect(rows.nth(0).getByTestId("debit-hint")).toContainText("schon im Kassabuch");
+  await expect(rows.nth(0).getByLabel(/^Zuordnung für/)).toHaveValue("ignore");
+  await expect(rows.nth(1).getByTestId("debit-hint")).toContainText("Rückgabe aus der Lastschrift");
+  await expect(rows.nth(1).getByLabel(/^Zuordnung für/)).toHaveValue("ignore");
+  // his own transfer pays the fee that is open again
+  await expect(rows.nth(2).getByTestId("debit-hint")).toHaveCount(0);
+  await expect(rows.nth(2).getByLabel(/^Zuordnung für/)).toHaveValue(/^fee:/);
+
+  await page.getByRole("button", { name: "Zuordnungen übernehmen" }).click();
+  await expect(page.getByText(/1 Beiträge verbucht/)).toBeVisible();
+  const berger = await db.member.findFirstOrThrow({ where: { clubId, lastName: "Berger" } });
+  expect(berger.feePaidYear).toBe(year);
+  // collected, returned, paid: three bookings, the fee counted once
+  const trail = await db.transaction.findMany({ where: { memberId: berger.id, date: { gte: new Date(`${year}-01-01`) } }, orderBy: { createdAt: "asc" } });
+  expect(trail.map((t) => [t.type, t.category, Number(t.amount), t.feeYear])).toEqual([
+    ["EINNAHME", "Mitgliedsbeitrag", 40, null],
+    ["AUSGABE", "Rücklastschrift", 40, null],
+    ["EINNAHME", "Mitgliedsbeitrag", 40, year],
+  ]);
+});
+
 test("Kontoauszug: Zahlungen werden erkannt, übernommen und nicht doppelt importiert", async ({ page }) => {
   await reset(); // Berger and Huber owe their fee, whatever the tests before did
   await login(page, CLUB, "kassier@demo.at");

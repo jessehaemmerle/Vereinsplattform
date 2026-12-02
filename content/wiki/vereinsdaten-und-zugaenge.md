@@ -25,6 +25,10 @@ Hier siehst du alle Vorstandszugänge mit Rolle und ob sie die Zwei-Faktor-Anmel
 
 Bei bestehenden Zugängen kannst du die **Rolle** ändern, **Zugang entziehen** oder die **Zwei-Faktor-Anmeldung zurücksetzen**, falls jemand sein Handy verloren hat.
 
+**Vereins-Admins sind untereinander gleichgestellt.** Ein Admin kann einem anderen Admin weder die Rolle ändern noch den Zugang entziehen oder dessen Zwei-Faktor-Anmeldung zurücksetzen. So kann niemand den Verein allein an sich ziehen. Wer die Rolle nicht mehr haben soll, gibt sie selbst ab: bei der eigenen Zeile **Admin-Rolle abgeben**. Das geht nur, solange es einen weiteren Vereins-Admin gibt. Ist jemand nicht mehr erreichbar, hilft der Plattform-Betreiber.
+
+Bei einem Wechsel im Vorstand also: zuerst die Nachfolgerin oder den Nachfolger zum Vereins-Admin machen, dann gibt die bisherige Person ihre Rolle ab.
+
 Wie viele Vorstandszugänge möglich sind, hängt von eurem Paket ab.
 
 ## Zwei-Faktor-Anmeldung für den Verein

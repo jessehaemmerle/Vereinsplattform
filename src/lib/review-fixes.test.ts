@@ -1,3 +1,4 @@
+import { debitLines, type Collected, type StatementEntry } from "./bank-statement";
 import { describe, expect, it, vi } from "vitest";
 import { parseAmount, safePath, zf } from "./form";
 import { neutralize, csvResponse } from "./csv";
@@ -159,5 +160,36 @@ describe("cancellation amounts", async () => {
       expect(storno.taxCents).toBe(-original.taxCents);
       expect(storno.grossCents).toBe(-original.grossCents);
     }
+  });
+});
+
+describe("debitLines", () => {
+  const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+  const item: Collected = { itemId: "i1", iban: "AT61 1904 3002 3457 3201", amountCents: 4000, date: day("2026-03-10"), refs: ["DD-20260310-1", "MV-0007"] };
+  const line = (date: string, amountCents: number, extra: Partial<StatementEntry> = {}): StatementEntry => ({
+    bookingDate: day(date),
+    amountCents,
+    name: "Thomas Berger",
+    iban: "AT611904300234573201",
+    text: "Mitgliedsbeitrag 2026",
+    ...extra,
+  });
+
+  it("recognises the collection, its return, and leaves a later transfer alone", () => {
+    const found = debitLines([line("2026-03-10", 4000), line("2026-03-13", -4000), line("2026-03-22", 4000)], [item]);
+    expect(found.map((f) => f?.itemId ?? null)).toEqual(["i1", "i1", null]);
+  });
+  it("explains one credit per collection: a second payment in the same days is the member's own", () => {
+    const found = debitLines([line("2026-03-10", 4000), line("2026-03-12", 4000)], [item]);
+    expect(found.map((f) => f?.itemId ?? null)).toEqual(["i1", null]);
+  });
+  it("takes a return up to eight weeks later, not one after that", () => {
+    expect(debitLines([line("2026-05-04", -4000)], [item])[0]?.itemId).toBe("i1");
+    expect(debitLines([line("2026-06-01", -4000)], [item])[0]).toBeNull();
+  });
+  it("needs the exact amount and the account, unless the line names the collection", () => {
+    expect(debitLines([line("2026-03-10", 3900)], [item])[0]).toBeNull();
+    expect(debitLines([line("2026-03-10", 4000, { iban: "AT021100000012345678" })], [item])[0]).toBeNull();
+    expect(debitLines([line("2026-04-20", 4000, { iban: null, text: "SEPA-Lastschrift DD-20260310-1" })], [item])[0]?.itemId).toBe("i1");
   });
 });

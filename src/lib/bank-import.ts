@@ -5,7 +5,17 @@ import { toNumber } from "@/lib/format";
 import { currentFeeYear, openFeeWhere } from "@/lib/fee-year";
 import { bookFeePayment, InvoiceError, markPaid } from "@/lib/invoices";
 import { assertBooksOpen } from "@/lib/audit";
-import { decodeStatement, entryHash, parseStatement, pickFeeYear, suggestMatches, type OpenFee, type OpenInvoice } from "@/lib/bank-statement";
+import {
+  debitLines,
+  decodeStatement,
+  entryHash,
+  parseStatement,
+  pickFeeYear,
+  suggestMatches,
+  type Collected,
+  type OpenFee,
+  type OpenInvoice,
+} from "@/lib/bank-statement";
 
 export const MAX_STATEMENT_BYTES = 2 * 1024 * 1024;
 
@@ -37,6 +47,23 @@ export async function openTargets(club: Club) {
   return { year, invoices: invoices as (OpenInvoice & { recipientName: string })[], fees };
 }
 
+/** Collections of booked direct debits around the dates of these statement lines. */
+async function collectedDebits(clubId: string, entries: { bookingDate: Date }[]): Promise<Collected[]> {
+  if (!entries.length) return [];
+  const times = entries.map((e) => e.bookingDate.getTime());
+  const items = await db.directDebitItem.findMany({
+    where: {
+      run: {
+        clubId,
+        status: "BOOKED",
+        collectionDate: { gte: new Date(Math.min(...times) - 70 * 86_400_000), lte: new Date(Math.max(...times) + 5 * 86_400_000) },
+      },
+    },
+    include: { run: { select: { collectionDate: true } } },
+  });
+  return items.map((i) => ({ itemId: i.id, iban: i.iban, amountCents: i.amountCents, date: i.run.collectionDate, refs: [i.endToEndId, i.mandateRef] }));
+}
+
 /** Reads the file, skips lines imported before, stores the rest with a suggestion. */
 export async function importStatement(club: Club, fileName: string, bytes: Uint8Array) {
   const { format, entries } = parseStatement(decodeStatement(bytes));
@@ -48,7 +75,15 @@ export async function importStatement(club: Club, fileName: string, bytes: Uint8
   );
   const fresh = hashed.filter((e) => !existing.has(e.hash));
   const targets = await openTargets(club);
-  const suggestions = suggestMatches(fresh, targets.invoices, targets.fees);
+  // Lines of a direct debit that is already booked (collection or its return) must not be offered as a payment
+  // again: after a return the fee is open, and the collection line would look like the member paying it.
+  const debits = debitLines(fresh, await collectedDebits(club.id, fresh));
+  const others = suggestMatches(
+    fresh.filter((_, i) => !debits[i]),
+    targets.invoices,
+    targets.fees,
+  );
+  const suggestions = fresh.map((_, i) => (debits[i] ? ({ kind: "debit", itemId: debits[i].itemId } as const) : others.shift()!));
   return db.bankImport.create({
     data: {
       clubId: club.id,
@@ -67,6 +102,7 @@ export async function importStatement(club: Club, fileName: string, bytes: Uint8
           matchKind: suggestions[i]?.kind ?? null,
           invoiceId: suggestions[i]?.kind === "invoice" ? suggestions[i].invoiceId : null,
           memberId: suggestions[i]?.kind === "fee" ? suggestions[i].memberId : null,
+          debitItemId: suggestions[i]?.kind === "debit" ? suggestions[i].itemId : null,
         })),
       },
     },

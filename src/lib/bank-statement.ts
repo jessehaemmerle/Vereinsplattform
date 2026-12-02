@@ -222,6 +222,35 @@ const words = (s: string) =>
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
 
+/** A collection of a booked direct debit: its money is in the cash book already (and taken back again if it was returned). */
+export type Collected = { itemId: string; iban: string; amountCents: number; date: Date; refs: string[] };
+
+const DAY = 86_400_000;
+
+/**
+ * Statement lines that are a direct debit of the club: the credit of the collection, or its return (negative).
+ * Certain when the line names the collection (end-to-end or mandate reference); otherwise the account, the
+ * exact amount and a date close to the collection (returns may come up to eight weeks later). Each collection
+ * explains one credit and one return at most, so a transfer the member makes after a return is not swallowed.
+ */
+export function debitLines(entries: StatementEntry[], collected: Collected[]): (Collected | null)[] {
+  const used = { credit: new Set<string>(), back: new Set<string>() };
+  return entries.map((e) => {
+    const side = e.amountCents > 0 ? used.credit : used.back;
+    const amount = Math.abs(e.amountCents);
+    const hay = squash(e.text ?? "");
+    const iban = e.iban ? squash(e.iban) : null;
+    const days = (c: Collected) => (e.bookingDate.getTime() - c.date.getTime()) / DAY;
+    const free = collected.filter((c) => c.amountCents === amount && !side.has(c.itemId));
+    const hit =
+      free.find((c) => c.refs.some((r) => squash(r).length >= 8 && hay.includes(squash(r)))) ??
+      free.find((c) => iban !== null && squash(c.iban) === iban && days(c) >= -3 && days(c) <= (e.amountCents > 0 ? 5 : 60));
+    if (!hit) return null;
+    side.add(hit.itemId);
+    return hit;
+  });
+}
+
 /**
  * Suggests what an incoming payment pays: an open invoice whose number is in the payment text with the
  * exact amount, else an open membership fee by IBAN or by name with the exact amount. Each invoice/fee is suggested once.

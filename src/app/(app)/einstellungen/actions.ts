@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma, type Role } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -165,11 +166,17 @@ export async function changeRole(formData: FormData) {
     const role = String(formData.get("role")) as Role;
     if (!(STAFF_ROLES as readonly string[]).includes(role) && role !== "MITGLIED") return;
     if (id === user.id) {
-      await flash("Deine eigene Rolle kannst du nicht ändern.", "error");
+      await flash("Deine eigene Rolle kannst du hier nicht ändern. Die Admin-Rolle gibst du mit „Admin-Rolle abgeben“ ab.", "error");
       return;
     }
     const target = await db.user.findFirst({ where: { id, clubId: user.clubId }, include: { member: true } });
     if (!target) return;
+    // Admins are equals: one must not be able to demote or remove another (and so take the club over).
+    // An admin gives the role up themself; if that is not possible any more, the platform operator steps in.
+    if (target.role === "ADMIN" && !user.impersonating) {
+      await flash(`${target.name} ist Vereins-Admin. Diese Rolle kann nur die Person selbst abgeben oder der Plattform-Betreiber ändern.`, "error");
+      return;
+    }
     if (role === "MITGLIED" && !target.member) {
       // a board login without member record cannot become a plain member – remove access instead
       await db.user.delete({ where: { id } });
@@ -182,6 +189,31 @@ export async function changeRole(formData: FormData) {
     await logActivity({ clubId: user.clubId, userId: user.id, action: "role_changed", detail: `${target.name}: ${ROLE_LABELS[role]}` });
     await flash(role === "MITGLIED" ? `${target.name} hat nur noch Zugang zum Mitgliederbereich.` : `${target.name} ist jetzt ${ROLE_LABELS[role]}.`);
   });
+  revalidatePath("/einstellungen");
+}
+
+/** An admin steps down to a plain board login – only while another admin with a working login remains. */
+export async function resignAdmin() {
+  let done = false;
+  await guarded(async () => {
+    const user = await writer("club:manage");
+    if (user.impersonating || user.role !== "ADMIN") return;
+    done = await db.$transaction(async (tx) => {
+      // two admins stepping down at the same moment must not leave the club without one
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`admins:${user.clubId}`}))`;
+      const others = await tx.user.count({ where: { clubId: user.clubId, role: "ADMIN", id: { not: user.id }, passwordHash: { not: null } } });
+      if (!others) return false;
+      await tx.user.update({ where: { id: user.id }, data: { role: "VORSTAND" } });
+      await tx.session.deleteMany({ where: { userId: user.id } });
+      return true;
+    });
+    if (!done) {
+      await flash("Du bist der einzige Vereins-Admin mit Zugang. Mach zuerst jemand anderen zum Vereins-Admin.", "error");
+      return;
+    }
+    await logActivity({ clubId: user.clubId, userId: user.id, action: "admin_resigned", detail: user.name });
+  });
+  if (done) redirect("/login");
   revalidatePath("/einstellungen");
 }
 

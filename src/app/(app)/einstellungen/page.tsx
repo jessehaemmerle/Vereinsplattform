@@ -11,7 +11,7 @@ import { ActionButton } from "@/components/ui/confirm-form";
 import { CopyField } from "@/components/copy-field";
 import { ClubForm, FeaturesForm, InviteForm, MfaPolicyForm, PasswordForm, ProfileForm } from "./forms";
 import { BrandingForm } from "./branding-form";
-import { changeRole, regenerateCalendarToken, resetUserMfa } from "./actions";
+import { changeRole, regenerateCalendarToken, resetUserMfa, resignAdmin } from "./actions";
 import { assetUrl } from "@/lib/branding";
 import { PushToggle } from "@/components/push-toggle";
 
@@ -32,6 +32,7 @@ export default async function SettingsPage() {
       : [],
     activeLicense(club.id),
   ]);
+  const otherAdmins = staff.filter((s) => s.role === "ADMIN" && s.id !== user.id && s.passwordHash).length;
   const platformInvoices = can(user.role, "finance:read")
     ? await db.invoice.findMany({ where: { issuerClubId: null, recipientClubId: club.id, status: { not: "DRAFT" } }, orderBy: { issueDate: "desc" }, take: 24 })
     : [];
@@ -86,7 +87,23 @@ export default async function SettingsPage() {
                     </p>
                   </div>
                   {s.id === user.id ? (
-                    <Badge tone="loden">{ROLE_LABELS[s.role]}</Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone="loden">{ROLE_LABELS[s.role]}</Badge>
+                      {s.role === "ADMIN" && otherAdmins > 0 && (
+                        <ActionButton
+                          action={resignAdmin}
+                          variant="ghost"
+                          confirm="Admin-Rolle abgeben? Du wirst abgemeldet und bist danach Vorstandsmitglied ohne Zugriff auf die Einstellungen. Zurück kann dich nur ein anderer Vereins-Admin holen."
+                        >
+                          Admin-Rolle abgeben
+                        </ActionButton>
+                      )}
+                    </div>
+                  ) : s.role === "ADMIN" && !user.impersonating ? (
+                    <div className="sm:text-right">
+                      <Badge tone="loden">{ROLE_LABELS[s.role]}</Badge>
+                      <p className="text-muted mt-1 text-xs">Kann die Rolle nur selbst abgeben</p>
+                    </div>
                   ) : (
                     <form action={changeRole} className="flex gap-2">
                       <input type="hidden" name="id" value={s.id} />
