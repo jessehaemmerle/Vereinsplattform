@@ -4,55 +4,48 @@ import { getPlatformSettings } from "@/lib/legal";
 import { rootUrl, wikiUrl } from "@/lib/hosts";
 
 /** Small round mark: concentric rings, the motif of the login pages. */
-export function Mark({ className = "size-7", ring = "var(--paper)" }: { className?: string; ring?: string }) {
+export function Mark({ className = "size-7" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
       <circle cx="16" cy="16" r="15" fill="currentColor" />
-      <circle cx="16" cy="16" r="9.5" fill="none" stroke={ring} strokeWidth="2" />
-      <circle cx="16" cy="16" r="4" fill={ring} />
+      <circle cx="16" cy="16" r="9.5" fill="none" stroke="var(--paper)" strokeWidth="2" />
+      <circle cx="16" cy="16" r="4" fill="var(--paper)" />
     </svg>
   );
 }
 
-/** `dark`: for pages that open with a dark band (landing page) – the header then belongs to that band. */
-export function SiteHeader({ dark = false }: { dark?: boolean }) {
-  const link = dark ? "hover:text-white" : "hover:text-ink";
+export function SiteHeader() {
   return (
-    <header className={`sticky top-0 z-30 border-b backdrop-blur ${dark ? "bg-rail/95 text-rail-ink border-white/10" : "border-line/70 bg-paper/90"}`}>
+    <header className="border-line/60 bg-paper/80 sticky top-0 z-30 border-b backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
-        <Link href={rootUrl("/")} className={`flex items-center gap-2.5 font-semibold ${dark ? "text-white" : "text-loden"}`}>
-          <Mark ring={dark ? "var(--rail)" : undefined} />
-          <span className={`text-[17px] ${dark ? "text-white" : "text-ink"}`}>{platformName()}</span>
+        <Link href={rootUrl("/")} className="text-loden flex items-center gap-2.5 font-semibold">
+          <Mark />
+          <span className="text-ink text-[17px] tracking-tight">{platformName()}</span>
         </Link>
-        <nav aria-label="Seitennavigation" className={`hidden items-center gap-7 text-[15px] md:flex ${dark ? "text-rail-ink/80" : "text-muted"}`}>
-          <a href={rootUrl("/#funktionen")} className={link}>
+        <nav aria-label="Seitennavigation" className="text-muted hidden items-center gap-7 text-[15px] md:flex">
+          <a href={rootUrl("/#funktionen")} className="hover:text-ink">
             Funktionen
           </a>
-          <a href={rootUrl("/#preise")} className={link}>
+          <a href={rootUrl("/#preise")} className="hover:text-ink">
             Preise
           </a>
-          <a href={rootUrl("/#sicherheit")} className={link}>
+          <a href={rootUrl("/#sicherheit")} className="hover:text-ink">
             Sicherheit
           </a>
-          <a href={rootUrl("/#fragen")} className={link}>
+          <a href={rootUrl("/#fragen")} className="hover:text-ink">
             Fragen
           </a>
-          <a href={wikiUrl("/")} className={link}>
+          <a href={wikiUrl("/")} className="hover:text-ink">
             Hilfe
           </a>
         </nav>
         <div className="flex items-center gap-2">
-          <a
-            href={rootUrl("/#anmelden")}
-            className={`hidden px-3 text-[15px] sm:block ${dark ? "text-rail-ink hover:text-white" : "text-ink hover:text-loden"}`}
-          >
+          <a href={rootUrl("/#anmelden")} className="text-ink hover:text-loden hidden px-3 text-[15px] sm:block">
             Anmelden
           </a>
           <a
             href={rootUrl("/#anfrage")}
-            className={`inline-flex h-9 items-center rounded-md px-4 text-[15px] font-medium ${
-              dark ? "text-rail bg-white hover:bg-white/90" : "bg-loden hover:bg-loden-strong text-white"
-            }`}
+            className="bg-loden hover:bg-loden-strong inline-flex h-9 items-center rounded-full px-4 text-[15px] font-medium text-white shadow-sm"
           >
             Zugang anfragen
           </a>

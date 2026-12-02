@@ -199,3 +199,35 @@ table,
   padding: 0 0.35em;
   font-size: 0.85em;
 }
+
+/*
+ * Public pages of the platform (landing page, legal pages, guide): light, with gentian blue as the brand colour.
+ * They reuse the app's tokens, so buttons, forms and links follow without their own styles. Clubs keep their
+ * own colours inside the app.
+ */
+.site {
+  --paper: #ffffff;
+  --surface: #f5f7fc;
+  --ink: #0c1326;
+  --muted: #55607a;
+  --line: #e2e7f1;
+  --loden: #2f55e0;
+  --loden-strong: #2143bd;
+  --loden-soft: #eaf0ff;
+  --brass: #2f55e0;
+  --rail: #0b1533;
+  --rail-ink: #e4eafc;
+}
+.dark .site {
+  --paper: #080d1c;
+  --surface: #101831;
+  --ink: #e8edf9;
+  --muted: #9aa6c2;
+  --line: #222c49;
+  --loden: #7f9cff;
+  --loden-strong: #a9bcff;
+  --loden-soft: #17224a;
+  --brass: #7f9cff;
+  --rail: #050916;
+  --rail-ink: #dfe6fb;
+}

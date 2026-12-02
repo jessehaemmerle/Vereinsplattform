@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { CalendarDays, Check, FileText, Gauge, Landmark, Receipt, Users } from "lucide-react";
 import { slugify } from "@/lib/format";
 
-/** Typical club colours, shown as pennants. The first one is the default. */
+/** Typical club colours. The first one is the default. */
 const COLORS = [
   { value: "#7a1f2b", label: "Weinrot" },
   { value: "#1d4f9e", label: "Enzianblau" },
@@ -13,8 +13,6 @@ const COLORS = [
   { value: "#5b3a8c", label: "Violett" },
   { value: "#2b3036", label: "Anthrazit" },
 ];
-
-const PENNANT = "polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%)";
 
 function initials(name: string) {
   const words = name
@@ -53,7 +51,7 @@ export function ClubPreview({ domain }: { domain: string }) {
       </p>
       <div
         aria-hidden
-        className="@container overflow-hidden rounded-xl bg-white text-[#18211c] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.65)] ring-1 ring-white/10"
+        className="@container overflow-hidden rounded-2xl bg-white text-[#18211c] shadow-[0_50px_100px_-40px_rgba(15,27,70,0.45),0_20px_40px_-24px_rgba(15,27,70,0.25)] ring-1 ring-[#0c1326]/10"
         style={{ "--c": color, "--c-dark": `color-mix(in srgb, ${color} 72%, #000)` } as React.CSSProperties}
       >
         <div className="flex items-center gap-[1.6cqw] border-b border-[#dbe1da] bg-[#f1f3f0] px-[2cqw] py-[1.4cqw]">
@@ -139,10 +137,11 @@ export function ClubPreview({ domain }: { domain: string }) {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <div>
-          <label htmlFor={nameId} className="text-rail-ink/80 block text-sm">
-            Probiert es aus: Wie heißt euer Verein?
+      {/* the controls sit on the lower edge of the preview, like a toolbar */}
+      <div className="border-line bg-paper relative z-10 mx-auto -mt-7 flex w-fit max-w-full flex-col gap-4 rounded-2xl border px-5 py-4 shadow-[0_20px_40px_-20px_rgba(15,27,70,0.35)] sm:flex-row sm:items-center sm:gap-6 sm:rounded-full sm:px-6 sm:py-3">
+        <div className="flex items-center gap-3">
+          <label htmlFor={nameId} className="text-muted shrink-0 text-sm">
+            Euer Verein
           </label>
           <input
             id={nameId}
@@ -150,13 +149,16 @@ export function ClubPreview({ domain }: { domain: string }) {
             onChange={(e) => setName(e.target.value)}
             maxLength={40}
             autoComplete="off"
-            className="mt-1.5 h-11 w-full rounded-md border border-white/25 bg-white/10 px-3 text-white placeholder:text-white/50 focus:border-white focus:outline-none"
+            className="border-line bg-surface focus:border-loden h-10 w-full min-w-0 rounded-full border px-4 focus:outline-none sm:w-64"
             placeholder="z. B. Sportunion Tal"
           />
         </div>
-        <fieldset>
-          <legend className="text-rail-ink/80 text-sm">Und eure Vereinsfarbe?</legend>
-          <div className="mt-1.5 flex items-start gap-2">
+        <fieldset className="flex items-center gap-3">
+          <legend className="sr-only">Vereinsfarbe</legend>
+          <span className="text-muted shrink-0 text-sm" aria-hidden>
+            Farbe
+          </span>
+          <div className="flex items-center gap-2">
             {COLORS.map((c) => (
               <button
                 key={c.value}
@@ -165,17 +167,10 @@ export function ClubPreview({ domain }: { domain: string }) {
                 aria-pressed={color === c.value}
                 title={c.label}
                 onClick={() => setColor(c.value)}
-                className="group rounded-sm pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="aria-pressed:ring-ink flex size-8 items-center justify-center rounded-full ring-2 ring-transparent ring-offset-2 ring-offset-[var(--paper)] transition-transform hover:scale-110"
+                style={{ background: c.value }}
               >
-                {/* the light rim keeps dark colours visible on the dark hero */}
-                <span
-                  className="block bg-white/55 p-[1.5px] transition-transform duration-150 group-hover:-translate-y-0.5 group-aria-pressed:-translate-y-1 group-aria-pressed:bg-white"
-                  style={{ clipPath: PENNANT }}
-                >
-                  <span className="flex h-11 w-8 items-start justify-center pt-2" style={{ background: c.value, clipPath: PENNANT }}>
-                    {color === c.value && <Check className="size-4 text-white" strokeWidth={3} />}
-                  </span>
-                </span>
+                {color === c.value && <Check className="size-4 text-white" strokeWidth={3} />}
               </button>
             ))}
           </div>
