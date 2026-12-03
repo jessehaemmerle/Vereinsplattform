@@ -1,8 +1,15 @@
 /* Demo data: npm run db:seed  (only for development / demos) */
-import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { createPrismaClient } from "../src/lib/prisma-client";
 
-const db = new PrismaClient();
+// Prisma does not read .env by itself any more; variables already set (CI, Docker) win over the file.
+try {
+  process.loadEnvFile();
+} catch {
+  // no .env file: everything comes from the environment
+}
+
+const db = createPrismaClient();
 
 async function main() {
   const password = await bcrypt.hash("demo-passwort-123", 12);

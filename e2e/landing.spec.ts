@@ -1,9 +1,9 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { ADMIN, CLUB, ROOT, expect, useAdminSession } from "./helpers";
 
 // Landing page, legal pages and the inquiry flow. Requires the demo seed.
-const db = new PrismaClient();
+const db = testDb();
 test.afterAll(async () => {
   await db.contactRequest.deleteMany({ where: { email: "anfrage-e2e@demo.at" } });
   await db.platformSettings.deleteMany({});

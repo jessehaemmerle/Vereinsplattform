@@ -1,5 +1,5 @@
 import { chromium, type FullConfig } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { ADMIN, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_STATE, enrollTotp } from "./helpers";
 
@@ -9,7 +9,7 @@ import { ADMIN, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_STATE, enrollTotp } from "./h
  */
 export default async function globalSetup(config: FullConfig) {
   if (process.env.MAILPIT_URL) return; // the docker onboarding run signs in itself
-  const db = new PrismaClient();
+  const db = testDb();
   const admin = await db.user.findUnique({ where: { email: ADMIN_EMAIL } });
   if (admin) {
     await db.passkey.deleteMany({ where: { userId: admin.id } });

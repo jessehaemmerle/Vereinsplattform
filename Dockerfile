@@ -30,12 +30,14 @@ FROM base AS runner
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 UPLOAD_DIR=/data/uploads
 # Prisma CLI for running migrations on start (npm cache stays out of the image)
 RUN --mount=type=cache,target=/root/.npm \
-    npm install -g --no-audit --no-fund prisma@6.19.3 \
+    npm install -g --no-audit --no-fund prisma@7.10.1 \
     && addgroup -S app && adduser -S app -G app && mkdir -p /data/uploads && chown -R app:app /data
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public
 COPY --from=build --chown=app:app /app/prisma ./prisma
+# where the Prisma CLI finds schema, migrations and the database address (DATABASE_URL)
+COPY --from=build --chown=app:app /app/prisma.config.ts ./prisma.config.ts
 COPY --chown=app:app docker/entrypoint.sh /entrypoint.sh
 USER app
 EXPOSE 3000

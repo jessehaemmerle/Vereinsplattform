@@ -1,9 +1,9 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { ADMIN, CLUB, expect, login, useAdminSession } from "./helpers";
 
 // Billing runs: subscription invoices per button (platform) and membership fee invoices (club). Requires the demo seed.
-const db = new PrismaClient();
+const db = testDb();
 const year = new Date().getFullYear();
 const operator = {
   operatorName: "Muster Software e.U.",

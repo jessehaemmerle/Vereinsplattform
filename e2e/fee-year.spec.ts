@@ -1,9 +1,9 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { CLUB, expect, login } from "./helpers";
 
 // Fee year: start the next one early (all fees open again), undo it, reach the fee invoices. Requires the demo seed.
-const db = new PrismaClient();
+const db = testDb();
 const year = new Date().getFullYear();
 const slug = "musikverein-gruenbach";
 
