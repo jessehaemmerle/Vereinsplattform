@@ -1,10 +1,10 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { CLUB, expect, login } from "./helpers";
 
 // Mailings with a line per recipient: who got it, who did not, and sending again to exactly those.
 // The test server has no mail server, so every mail "goes out", except to the reserved address @fehler.invalid.
-const db = new PrismaClient();
+const db = testDb();
 const slug = "musikverein-gruenbach";
 const stamp = Date.now();
 let clubId = "";
