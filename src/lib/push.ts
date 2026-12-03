@@ -1,5 +1,5 @@
 import "server-only";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { db } from "@/lib/db";
 import { open, seal } from "@/lib/secret-box";
 import { rootUrl } from "@/lib/hosts";
