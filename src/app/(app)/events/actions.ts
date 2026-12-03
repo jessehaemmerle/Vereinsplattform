@@ -9,8 +9,8 @@ import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form
 import { fromDateTimeInput, formatDateTime, viennaDay } from "@/lib/format";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
-import { fillPlaceholders, sendBulk } from "@/lib/mail";
-import { mailBrand } from "@/lib/branding";
+import { startMailing } from "@/lib/mailing";
+import { mailingSummary } from "@/lib/mailing-text";
 import { inGroups } from "@/lib/groups";
 import { can } from "@/lib/permissions";
 import { auditClosed } from "@/lib/audit";
@@ -145,7 +145,8 @@ export async function deleteEvent(formData: FormData) {
 }
 
 export async function inviteToEvent(eventId: string, _: FormState, formData: FormData): Promise<FormState> {
-  let summary = "";
+  let logId = "";
+  let summary: ReturnType<typeof mailingSummary>;
   try {
     const user = await writer("mail:send", "KOMMUNIKATION");
     const parsed = z
@@ -163,26 +164,26 @@ export async function inviteToEvent(eventId: string, _: FormState, formData: For
     });
     if (!members.length) return { error: "In den gewählten Gruppen gibt es keine Mitglieder." };
     const extra = { termin: event.title, datum: formatDateTime(event.startsAt), ort: event.location ?? "" };
-    const brand = mailBrand(user.club);
-    const result = await sendBulk(
-      members.map((m) => {
-        const values = { vorname: m.firstName, nachname: m.lastName, verein: user.club.name, ...extra };
-        return {
-          to: m.email,
-          subject: fillPlaceholders(parsed.data.subject, values),
-          text: fillPlaceholders(parsed.data.body, values),
-          replyTo: user.club.email ?? user.email,
-          brand,
-        };
-      }),
-    );
-    await db.emailLog.create({ data: { clubId: user.clubId, subject: parsed.data.subject, recipients: result.sent, failed: result.failed } });
-    summary = result.failed ? `${result.sent} E-Mails gesendet, ${result.failed} fehlgeschlagen.` : `${result.sent} E-Mails gesendet.`;
+    const result = await startMailing(user.club, {
+      kind: "EVENT",
+      subject: parsed.data.subject,
+      body: parsed.data.body,
+      replyTo: user.club.email ?? user.email,
+      recipients: members.map((m) => ({
+        memberId: m.id,
+        email: m.email,
+        name: `${m.firstName} ${m.lastName}`,
+        values: { vorname: m.firstName, nachname: m.lastName, verein: user.club.name, ...extra },
+      })),
+    });
+    logId = result.id;
+    summary = mailingSummary(result);
   } catch (e) {
     return handleError(e);
   }
-  await flash(summary);
-  redirect("/events");
+  await flash(summary.text, summary.tone);
+  // everything out: back to the events; otherwise to the log, where the open ones can be sent again
+  redirect(summary.tone === "success" && summary.done ? "/events" : `/nachrichten/versand/${logId}`);
 }
 
 /** Records who attended: every listed member gets attended = checked. */

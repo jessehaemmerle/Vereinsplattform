@@ -11,10 +11,11 @@ import { assertMemberCapacity } from "@/lib/license";
 import { parseMemberCsv } from "@/lib/member-csv";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
-import { fillPlaceholders, trySendMail } from "@/lib/mail";
+import { trySendMail } from "@/lib/mail";
 import { issueToken } from "@/lib/tokens";
 import { clubUrl } from "@/lib/hosts";
 import { mailBrand } from "@/lib/branding";
+import { startMailing } from "@/lib/mailing";
 import { viennaDay } from "@/lib/format";
 import { bookFeePayment, markPaid, revertFeePayment } from "@/lib/invoices";
 import { canStartNextFeeYear, currentFeeYear, startedEarly } from "@/lib/fee-year";
@@ -306,6 +307,7 @@ export async function inviteMember(formData: FormData) {
 }
 
 export async function messageMember(memberId: string, _: FormState, formData: FormData): Promise<FormState> {
+  let pending = false;
   try {
     const user = await writer("mail:send", "KOMMUNIKATION");
     const parsed = z.object({ subject: zf.text("Betreff", 200), body: zf.text("Nachricht", 20_000) }).safeParse(formObject(formData));
@@ -313,18 +315,19 @@ export async function messageMember(memberId: string, _: FormState, formData: Fo
     const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId } });
     if (!member) return { error: "Mitglied nicht gefunden." };
     const values = { vorname: member.firstName, nachname: member.lastName, verein: user.club.name };
-    const sent = await trySendMail({
-      to: member.email,
-      subject: fillPlaceholders(parsed.data.subject, values),
-      text: fillPlaceholders(parsed.data.body, values),
-      brand: mailBrand(user.club),
+    // through the same log as a circular: the list of messages shows it, and a failed one can be sent again from there
+    const result = await startMailing(user.club, {
+      kind: "SINGLE",
+      subject: parsed.data.subject,
+      body: parsed.data.body,
       replyTo: user.club.email ?? user.email,
+      recipients: [{ memberId: member.id, email: member.email, name: `${member.firstName} ${member.lastName}`, values }],
     });
-    if (!sent) return { error: "Die E-Mail konnte nicht gesendet werden – bitte den Mailversand (SMTP) prüfen." };
-    await db.emailLog.create({ data: { clubId: user.clubId, subject: parsed.data.subject, recipients: 1 } });
+    if (result.failed) return { error: "Die E-Mail konnte nicht gesendet werden – bitte den Mailversand (SMTP) prüfen." };
+    pending = !result.done;
   } catch (e) {
     return handleError(e);
   }
-  await flash("Nachricht gesendet.");
+  await flash(pending ? "Die Nachricht geht gerade hinaus." : "Nachricht gesendet.");
   redirect(`/mitglieder/${memberId}`);
 }

@@ -40,6 +40,17 @@ export async function register() {
     setInterval(run, 3_600_000).unref();
   }
 
+  // Mailings cut off by a restart: waiting mails go out, mails caught in the middle are marked as failed.
+  {
+    const { resumeMailings } = await import("@/lib/mailing");
+    const run = () =>
+      resumeMailings()
+        .then((n) => n && console.info(`[mail] ${n} E-Mails aus unterbrochenen Versänden aufgearbeitet`))
+        .catch((e) => console.error("[mail] Aufarbeiten fehlgeschlagen", e));
+    setTimeout(run, 30_000).unref();
+    setInterval(run, 5 * 60_000).unref();
+  }
+
   // Expired sessions and used-up links: once a day.
   {
     const { cleanupExpired } = await import("@/lib/cleanup");

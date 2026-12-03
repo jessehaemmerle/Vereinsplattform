@@ -8,8 +8,8 @@ import { db } from "@/lib/db";
 import { currentFeeYear, openFeeWhere } from "@/lib/fee-year";
 import { guarded, writer } from "@/lib/guard";
 import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form";
-import { fillPlaceholders, sendBulk } from "@/lib/mail";
-import { mailBrand } from "@/lib/branding";
+import { startMailing, retryMailing } from "@/lib/mailing";
+import { mailingSummary } from "@/lib/mailing-text";
 import { formatEur } from "@/lib/format";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
@@ -18,6 +18,8 @@ import { after } from "next/server";
 import { pushToMembers, safePush } from "@/lib/push";
 
 export async function sendCircular(_: FormState, formData: FormData): Promise<FormState> {
+  let logId = "";
+  let summary: ReturnType<typeof mailingSummary>;
   try {
     const user = await writer("mail:send", "KOMMUNIKATION");
     const parsed = z
@@ -41,21 +43,21 @@ export async function sendCircular(_: FormState, formData: FormData): Promise<Fo
     }
     const members = await db.member.findMany({ where });
     if (!members.length) return { error: "Niemand entspricht der Auswahl." };
-    const brand = mailBrand(user.club);
-    const result = await sendBulk(
-      members.map((m) => {
-        const values = { vorname: m.firstName, nachname: m.lastName, verein: user.club.name, beitrag: formatEur(m.fee), iban: user.club.iban ?? "" };
-        return {
-          to: m.email,
-          subject: fillPlaceholders(parsed.data.subject, values),
-          text: fillPlaceholders(parsed.data.body, values),
-          replyTo: user.club.email ?? user.email,
-          brand,
-        };
-      }),
-    );
-    await db.emailLog.create({ data: { clubId: user.clubId, subject: parsed.data.subject, recipients: result.sent, failed: result.failed } });
-    await logActivity({ clubId: user.clubId, userId: user.id, action: "circular_sent", detail: `${result.sent} Empfänger` });
+    const result = await startMailing(user.club, {
+      kind: "CIRCULAR",
+      subject: parsed.data.subject,
+      body: parsed.data.body,
+      replyTo: user.club.email ?? user.email,
+      recipients: members.map((m) => ({
+        memberId: m.id,
+        email: m.email,
+        name: `${m.firstName} ${m.lastName}`,
+        values: { vorname: m.firstName, nachname: m.lastName, verein: user.club.name, beitrag: formatEur(m.fee), iban: user.club.iban ?? "" },
+      })),
+    });
+    logId = result.id;
+    summary = mailingSummary(result);
+    await logActivity({ clubId: user.clubId, userId: user.id, action: "circular_sent", detail: `${result.total} Empfänger` });
     // a nudge on the phone; the text itself stays in the e-mail
     const subject = parsed.data.subject.replace(/\{\{\s*\w+\s*\}\}/g, "").trim();
     after(() =>
@@ -71,16 +73,31 @@ export async function sendCircular(_: FormState, formData: FormData): Promise<Fo
         ),
       ),
     );
-    revalidatePath("/nachrichten");
-    return result.failed
-      ? {
-          error: `${result.failed} von ${members.length} E-Mails konnten nicht zugestellt werden. Prüfe die SMTP-Einstellungen.`,
-          ok: `${result.sent} gesendet.`,
-        }
-      : { ok: `Nachricht an ${result.sent} Mitglieder gesendet.` };
   } catch (e) {
     return handleError(e);
   }
+  // On to the log, with an empty form behind: sending the same text again would reach everyone twice.
+  await flash(summary.text, summary.tone);
+  revalidatePath("/nachrichten");
+  redirect(`/nachrichten/versand/${logId}`);
+}
+
+/** Sends a mailing again to those who did not get it. */
+export async function resendFailed(formData: FormData) {
+  const id = String(formData.get("id"));
+  await guarded(async () => {
+    const user = await writer("mail:send");
+    const result = await retryMailing(user.clubId, id);
+    if (!result) {
+      await flash("Bei diesem Versand ist niemand offen.", "error");
+      return;
+    }
+    await logActivity({ clubId: user.clubId, userId: user.id, action: "mailing_retried", detail: `${result.total} Empfänger` });
+    const summary = mailingSummary(result);
+    await flash(summary.text, summary.tone);
+  });
+  revalidatePath("/nachrichten");
+  redirect(`/nachrichten/versand/${id}`);
 }
 
 const templateSchema = z.object({ name: zf.text("Name", 100), subject: zf.text("Betreff", 200), body: zf.text("Text", 20_000) });
