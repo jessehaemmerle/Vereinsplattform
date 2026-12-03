@@ -14,7 +14,17 @@ Unter **Nachrichten** schreibt ihr Rundschreiben an eure Mitglieder. Senden dür
 3. Wähle eine **Vorlage** oder schreibe **Betreff** und **Nachricht** selbst.
 4. **Senden**.
 
-**Jede Person bekommt eine eigene E-Mail.** Niemand sieht die Adressen der anderen. Antworten gehen an die **Kontakt-E-Mail** des Vereins aus den Einstellungen. Unter **Zuletzt gesendet** siehst du, wann was an wie viele Empfänger ging.
+**Jede Person bekommt eine eigene E-Mail.** Niemand sieht die Adressen der anderen. Antworten gehen an die **Kontakt-E-Mail** des Vereins aus den Einstellungen. Nach dem Senden landest du im **Versandprotokoll**.
+
+## Versandprotokoll
+
+Zu jedem Versand gibt es eine Liste aller Empfänger mit dem Stand: **Gesendet**, **Fehlgeschlagen** (mit dem Grund, den der Mail-Server nennt), oder **Wartet**, solange der Versand noch läuft. Du findest sie später unter **Zuletzt gesendet**, mit einem Klick auf den Betreff.
+
+- **Große Verteiler:** Der Versand läuft im Hintergrund weiter. Du kannst die Seite verlassen.
+- **Fehlgeschlagen:** Mit **Erneut senden** geht die Nachricht nur an die Personen, bei denen es nicht geklappt hat. Alle anderen bekommen nichts doppelt. War eine Adresse falsch, korrigiere sie zuerst beim Mitglied; der neue Versuch nimmt die aktuelle Adresse.
+- **Gesendet** heißt: an den Mail-Server übergeben. Ob die Nachricht im Postfach oder im Spam gelandet ist, sieht die Plattform nicht.
+
+Dasselbe Protokoll gibt es für Einladungen zu [Terminen](/termine-und-kalender) und [Versammlungen](/versammlungen) und für Nachrichten an ein einzelnes Mitglied. Wird ein Mitglied gelöscht, verschwindet seine Zeile aus den Protokollen. Ist ein Mitglied inzwischen ausgetreten, bekommt es bei einem neuen Versuch keine E-Mail mehr.
 
 ## Platzhalter
 

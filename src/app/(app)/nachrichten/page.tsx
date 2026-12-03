@@ -12,6 +12,7 @@ import { MessageForm } from "@/components/message-form";
 import { RecipientGroups } from "@/components/recipient-groups";
 import { sendCircular } from "./actions";
 import { groupOptions } from "@/lib/groups";
+import { AutoRefresh } from "@/components/auto-refresh";
 
 export const metadata = { title: "Nachrichten" };
 
@@ -67,15 +68,20 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
             )}
           </Panel>
           <Panel title="Zuletzt gesendet">
+            {log.some((l) => l.body !== null && !l.finishedAt) && <AutoRefresh seconds={5} />}
             {log.length === 0 ? (
               <p className="text-muted text-sm">Noch nichts gesendet.</p>
             ) : (
               <ul className="space-y-3 text-sm">
                 {log.map((l) => (
                   <li key={l.id}>
-                    <p className="font-medium">{l.subject}</p>
+                    <Link href={`/nachrichten/versand/${l.id}`} className="hover:text-loden font-medium hover:underline">
+                      {l.subject}
+                    </Link>
                     <p className="text-muted">
-                      {formatDateTime(l.sentAt)} · {l.recipients} Empfänger{l.failed ? `, ${l.failed} fehlgeschlagen` : ""}
+                      {formatDateTime(l.sentAt)} · {l.recipients} gesendet
+                      {l.failed ? <span className="text-danger">, {l.failed} fehlgeschlagen</span> : ""}
+                      {l.body !== null && !l.finishedAt ? ", läuft noch" : ""}
                     </p>
                   </li>
                 ))}
