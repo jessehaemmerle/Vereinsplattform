@@ -1,9 +1,9 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { CLUB, browserFetch, expect, login } from "./helpers";
 
 // Fee categories, RSVP/attendance, inventory and general meetings. Requires the demo seed.
-const db = new PrismaClient();
+const db = testDb();
 const slug = "musikverein-gruenbach";
 let clubId = "";
 

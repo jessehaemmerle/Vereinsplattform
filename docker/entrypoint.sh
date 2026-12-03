@@ -1,5 +1,5 @@
 #!/bin/sh
 set -e
 echo "Datenbank-Migrationen werden angewendet …"
-prisma migrate deploy --schema=./prisma/schema.prisma
+prisma migrate deploy
 exec node server.js

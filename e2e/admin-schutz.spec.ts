@@ -1,9 +1,9 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { CLUB, expect, login } from "./helpers";
 
 // Club admins are equals: one cannot demote or remove another; an admin steps down themself.
-const db = new PrismaClient();
+const db = testDb();
 const stamp = Date.now();
 const email = `zweitadmin${stamp}@demo.at`;
 const name = `Zora Zweit ${stamp}`;

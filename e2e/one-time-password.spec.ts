@@ -1,9 +1,9 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { ADMIN, expect, login, useAdminSession } from "./helpers";
 
 // First club admin with a one-time password shown in the admin console (no e-mail needed).
-const db = new PrismaClient();
+const db = testDb();
 const BASE = process.env.E2E_BASE_DOMAIN ?? "localhost:3000";
 const PROTO = process.env.E2E_PROTOCOL ?? "http";
 

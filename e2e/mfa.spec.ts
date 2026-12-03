@@ -1,10 +1,10 @@
 import { test, type Page } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { CLUB, PASSWORD, browserFetch, enrollTotp, expect, login, totpCode } from "./helpers";
 
 // Two-factor login. Requires the demo seed. Resets the touched accounts directly in the database afterwards.
 test.use({ baseURL: CLUB });
-const db = new PrismaClient();
+const db = testDb();
 const ACCOUNTS = ["mitglied@demo.at", "obfrau@demo.at", "kassier@demo.at"];
 
 async function resetAccounts() {

@@ -1,9 +1,9 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { CLUB, OTHER_CLUB, browserFetch, expect, login } from "./helpers";
 
 // Personal calendar links and the member limit of the license. Requires the demo seed.
-const db = new PrismaClient();
+const db = testDb();
 const slug = "musikverein-gruenbach";
 const stamp = Date.now();
 let clubId = "";

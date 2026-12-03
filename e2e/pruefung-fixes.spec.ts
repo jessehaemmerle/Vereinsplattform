@@ -1,10 +1,10 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { CLUB, expect, login } from "./helpers";
 
 // Behaviour fixed after the code review: left members lose access, amounts with a thousands dot,
 // and the lock after a completed audit reaching every older year.
-const db = new PrismaClient();
+const db = testDb();
 test.afterAll(() => db.$disconnect());
 
 test("Ausgetretenes Mitglied verliert den Zugang sofort", async ({ page, browser }) => {

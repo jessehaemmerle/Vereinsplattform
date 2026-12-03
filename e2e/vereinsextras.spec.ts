@@ -1,10 +1,10 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { ADMIN, CLUB, browserFetch, expect, login, useAdminSession } from "./helpers";
 
 // Rechnungsprüfung, Online-Beitritt, Gruppen, Dienstpläne, Ehrungen, Budget, App/Push, Datensicherung.
 // Requires the demo seed (all optional features switched on for the Musikverein).
-const db = new PrismaClient();
+const db = testDb();
 const slug = "musikverein-gruenbach";
 const year = new Date().getFullYear();
 let clubId = "";

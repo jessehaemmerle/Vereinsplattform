@@ -1,9 +1,9 @@
 import { test, type Page } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { ADMIN, CLUB, OTHER_CLUB, browserFetch, expect, login, useAdminSession } from "./helpers";
 
 // Invoicing for clubs and the platform. Requires the demo seed.
-const db = new PrismaClient();
+const db = testDb();
 const year = new Date().getFullYear();
 
 test.beforeAll(async () => {

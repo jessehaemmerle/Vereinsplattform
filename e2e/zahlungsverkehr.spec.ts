@@ -1,9 +1,9 @@
 import { test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { testDb } from "./db";
 import { CLUB, browserFetch, expect, login } from "./helpers";
 
 // SEPA direct debit, bank statement import, online mandate and reminder settings. Requires the demo seed.
-const db = new PrismaClient();
+const db = testDb();
 const slug = "musikverein-gruenbach";
 const year = new Date().getFullYear();
 let clubId = "";
