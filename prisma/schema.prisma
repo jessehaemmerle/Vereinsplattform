@@ -290,13 +290,14 @@ model Member {
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
-  transactions Transaction[]
-  invoices     Invoice[]
-  responses    EventResponse[]
-  loans        Loan[]
-  groups       GroupMember[]
-  shiftSignups ShiftSignup[]
-  honors       Honor[]
+  transactions   Transaction[]
+  invoices       Invoice[]
+  responses      EventResponse[]
+  loans          Loan[]
+  groups         GroupMember[]
+  shiftSignups   ShiftSignup[]
+  honors         Honor[]
+  mailDeliveries EmailDelivery[]
 
   @@unique([clubId, email])
   @@unique([clubId, sepaMandateRef])
@@ -396,16 +397,67 @@ model EmailTemplate {
   @@index([clubId])
 }
 
+enum MailingKind {
+  CIRCULAR
+  EVENT
+  MEETING
+  /// one message to one member, from the member's page
+  SINGLE
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+/// One mailing to many members (circular, event or meeting invitation).
 model EmailLog {
-  id         String   @id @default(cuid())
+  id         String          @id @default(cuid())
   clubId     String
-  club       Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  club       Club            @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  kind       MailingKind     @default(CIRCULAR)
   subject    String
+  /// text with placeholders; null for mailings from before the per-recipient log
+  body       String?
+  replyTo    String?
+  /// everyone the mailing is addressed to
+  total      Int             @default(0)
+  /// handed to the mail server so far
   recipients Int
-  failed     Int      @default(0)
-  sentAt     DateTime @default(now())
+  failed     Int             @default(0)
+  sentAt     DateTime        @default(now())
+  /// null while the mailing is still going out
+  finishedAt DateTime?
+  /// meeting whose invitation this is: its count follows the mailing
+  meetingId  String?
+  deliveries EmailDelivery[]
 
   @@index([clubId, sentAt])
+}
+
+/// One recipient of a mailing. Deleting the member deletes the line (it holds the address); the numbers on the
+/// mailing are counted from the lines again with the next attempt.
+model EmailDelivery {
+  id        String         @id @default(cuid())
+  logId     String
+  log       EmailLog       @relation(fields: [logId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  /// address the mail went to (a retry uses the member's address of that moment)
+  email     String
+  name      String
+  /// values for the placeholders of this recipient
+  values    Json
+  status    DeliveryStatus @default(PENDING)
+  error     String?
+  attempts  Int            @default(0)
+  sentAt    DateTime?
+  updatedAt DateTime       @updatedAt
+
+  @@index([logId, status])
+  @@index([memberId])
 }
 
 model LicensePlan {
@@ -825,7 +877,8 @@ model BankEntry {
   iban          String?
   text          String?
   state         BankEntryState @default(OPEN)
-  matchKind     String? /// invoice | fee | booking
+  matchKind     String? /// invoice | fee | booking | debit (line of a booked direct debit: nothing to book)
+  debitItemId   String?
   invoiceId     String?
   memberId      String?
   transactionId String?

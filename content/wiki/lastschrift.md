@@ -35,6 +35,6 @@ Die Datei folgt dem Format pain.008.001.08, das österreichische und deutsche Ba
 
 Kommt ein Einzug zurück, etwa wegen fehlender Deckung oder Widerspruch: beim Eintrag **Rücklastschrift**. Der Beitrag ist dann wieder offen.
 
-Im Kassabuch bleibt die Einnahme stehen, und eine Gegenbuchung mit dem heutigen Datum (Kategorie **Rücklastschrift**) nimmt sie zurück. So zeigt das Kassabuch dasselbe wie der Kontoauszug: Das Geld kam und ging wieder. Beides ist damit schon gebucht. Im [Kontoauszug-Import](/kontoauszug-import) kannst du deshalb die Zeile des Einzugs und die Zeile der Rückbuchung **ignorieren**. Verrechnet die Bank eine Gebühr für die Rücklastschrift, buche sie als eigene Ausgabe.
+Im Kassabuch bleibt die Einnahme stehen, und eine Gegenbuchung mit dem heutigen Datum (Kategorie **Rücklastschrift**) nimmt sie zurück. So zeigt das Kassabuch dasselbe wie der Kontoauszug: Das Geld kam und ging wieder. Beides ist damit schon gebucht. Der [Kontoauszug-Import](/kontoauszug-import) erkennt die Zeile des Einzugs und die Zeile der Rückgabe und stellt sie von selbst auf **Ignorieren**. Überweist das Mitglied den Beitrag danach selbst, wird diese Zahlung wie gewohnt als Beitrag vorgeschlagen. Verrechnet die Bank eine Gebühr für die Rücklastschrift, buche sie als eigene Ausgabe.
 
 Noch nicht bei der Bank? Dann kannst du einzelne Einträge **entfernen** oder die ganze Lastschrift **löschen**.
