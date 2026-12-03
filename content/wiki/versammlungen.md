@@ -17,7 +17,7 @@ Eure Statuten legen fest, wie viele Tage vorher eingeladen werden muss. Trag die
 
 ## Einladen
 
-Bei der Versammlung unter **Einladung**: Empfänger wählen, den vorbereiteten Text mit Tagesordnung prüfen und **Einladung senden**. Jedes Mitglied bekommt eine eigene E-Mail. Danach steht dort, wann an wie viele eingeladen wurde.
+Bei der Versammlung unter **Einladung**: Empfänger wählen, den vorbereiteten Text mit Tagesordnung prüfen und **Einladung senden**. Jedes Mitglied bekommt eine eigene E-Mail. Danach steht dort, wann an wie viele eingeladen wurde, mit einem Link zum **Versandprotokoll**: Dort siehst du jede einzelne Person und kannst fehlgeschlagene Einladungen erneut senden. Für die Frist zählt der Tag des ersten Versands.
 
 Ist die Frist schon vorbei, musst du das Senden ausdrücklich bestätigen.
 

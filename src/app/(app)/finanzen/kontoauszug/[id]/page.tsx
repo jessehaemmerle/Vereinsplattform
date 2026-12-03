@@ -25,6 +25,16 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
   const open = statement.entries.filter((e) => e.state === "OPEN");
   const done = statement.entries.filter((e) => e.state !== "OPEN");
   const targets = await openTargets(user.club);
+  const debitIds = open.flatMap((e) => (e.matchKind === "debit" && e.debitItemId ? [e.debitItemId] : []));
+  const debitItems = new Map(
+    (debitIds.length
+      ? await db.directDebitItem.findMany({
+          where: { id: { in: debitIds }, run: { clubId: user.clubId } },
+          include: { run: { select: { collectionDate: true } } },
+        })
+      : []
+    ).map((i) => [i.id, i]),
+  );
   const categories = (await db.transaction.findMany({ where: { clubId: user.clubId }, distinct: ["category"], select: { category: true } })).map(
     (c) => c.category,
   );
@@ -66,8 +76,11 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
               ]}
             >
               {open.map((e) => {
-                const preset = e.matchKind === "invoice" ? `invoice:${e.invoiceId}` : e.matchKind === "fee" ? `fee:${e.memberId}` : "";
+                const debit = e.matchKind === "debit" ? debitItems.get(e.debitItemId ?? "") : undefined;
                 const incoming = e.amountCents > 0;
+                // a return that is not recorded yet stays open: ignoring it would leave the fee paid
+                const settled = e.matchKind === "debit" && (incoming || !!debit?.returnedAt);
+                const preset = e.matchKind === "invoice" ? `invoice:${e.invoiceId}` : e.matchKind === "fee" ? `fee:${e.memberId}` : settled ? "ignore" : "";
                 return (
                   <tr key={e.id} className={preset ? "bg-ok-soft/40" : undefined}>
                     <Td className="text-muted whitespace-nowrap">{formatDate(e.bookingDate)}</Td>
@@ -75,6 +88,19 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
                       <input type="hidden" name="entry" value={e.id} />
                       <span className="font-medium">{e.name ?? "–"}</span>
                       {e.text && <span className="text-muted block text-sm">{e.text}</span>}
+                      {debit && (
+                        <span className="mt-1 block text-sm" data-testid="debit-hint">
+                          {e.amountCents > 0
+                            ? "Einzug der "
+                            : debit.returnedAt
+                              ? "Rückgabe aus der "
+                              : "Sieht nach einer Rücklastschrift aus. Erfasse sie bei der "}
+                          <Link href={`/finanzen/lastschrift/${debit.runId}`} className="text-loden underline">
+                            Lastschrift vom {formatDate(debit.run.collectionDate)}
+                          </Link>
+                          {e.amountCents > 0 || debit.returnedAt ? ": schon im Kassabuch, hier nichts mehr buchen." : ", dann ist sie gebucht."}
+                        </span>
+                      )}
                     </Td>
                     <Td className={`text-right whitespace-nowrap ${incoming ? "text-ok" : "text-danger"}`}>
                       {incoming ? "+" : "−"}

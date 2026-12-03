@@ -22,6 +22,11 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
   if (!meeting) notFound();
   const canWrite = can(user.role, "notes:write");
   const canInvite = can(user.role, "mail:send");
+  const invitation = await db.emailLog.findFirst({
+    where: { clubId: user.clubId, meetingId: id },
+    orderBy: { sentAt: "desc" },
+    select: { id: true, failed: true },
+  });
   const items = agendaItems(meeting.agenda);
   const left = daysUntil(meeting.startsAt);
   const notice = user.club.meetingNoticeDays;
@@ -137,6 +142,15 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
             {meeting.invitationSentAt ? (
               <p className="mb-4 text-sm" data-testid="invitation-sent">
                 Gesendet am {formatDateTime(meeting.invitationSentAt)} an {meeting.invitationCount ?? 0} Mitglieder.
+                {invitation && canInvite && (
+                  <>
+                    {" "}
+                    {invitation.failed > 0 && <span className="text-danger">{invitation.failed} fehlgeschlagen. </span>}
+                    <Link href={`/nachrichten/versand/${invitation.id}`} className="text-loden underline">
+                      Versandprotokoll
+                    </Link>
+                  </>
+                )}
               </p>
             ) : left >= 0 ? (
               <div className="mb-4">

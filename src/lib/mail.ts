@@ -144,6 +144,8 @@ export function fromHeader(brand?: MailBrand | null) {
 
 export async function sendMail(mail: Mail) {
   if (!mailConfigured()) {
+    // Without a mail server nothing can fail. This reserved address lets tests and local trials see a failed delivery.
+    if (mail.to.endsWith("@fehler.invalid")) throw new Error("550 Postfach nicht gefunden (Test-Adresse fehler.invalid)");
     // the body may contain password links – only print it during local development
     const body = process.env.NODE_ENV === "production" ? "" : `\n${mail.text}`;
     console.warn(`[mail] SMTP nicht konfiguriert – E-Mail an ${mail.to} nicht gesendet: ${mail.subject}${body}`);

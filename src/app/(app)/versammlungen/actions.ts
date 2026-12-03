@@ -9,8 +9,8 @@ import { formObject, fromZod, handleError, zf, type FormState } from "@/lib/form
 import { fromDateTimeInput, formatDateTime } from "@/lib/format";
 import { logActivity } from "@/lib/activity";
 import { flash } from "@/lib/flash";
-import { fillPlaceholders, sendBulk } from "@/lib/mail";
-import { mailBrand } from "@/lib/branding";
+import { startMailing } from "@/lib/mailing";
+import { mailingSummary } from "@/lib/mailing-text";
 import { daysUntil } from "@/lib/meetings";
 
 const meetingSchema = z.object({
@@ -72,7 +72,7 @@ export async function deleteMeeting(formData: FormData) {
 }
 
 export async function sendInvitation(meetingId: string, _: FormState, formData: FormData): Promise<FormState> {
-  let summary = "";
+  let summary: ReturnType<typeof mailingSummary>;
   try {
     const user = await writer("mail:send");
     if (!user.club.modules.includes("NOTIZEN")) return { error: "Nicht verfügbar." };
@@ -97,37 +97,25 @@ export async function sendInvitation(meetingId: string, _: FormState, formData: 
     }
     const members = await db.member.findMany({ where: { clubId: user.clubId, status: { in: parsed.data.statuses } } });
     if (!members.length) return { error: "In den gewählten Gruppen gibt es keine Mitglieder." };
-    const brand = mailBrand(user.club);
-    const result = await sendBulk(
-      members.map((m) => {
-        const values = {
-          vorname: m.firstName,
-          nachname: m.lastName,
-          verein: user.club.name,
-          datum: formatDateTime(meeting.startsAt),
-          ort: meeting.location ?? "",
-        };
-        return {
-          to: m.email,
-          subject: fillPlaceholders(parsed.data.subject, values),
-          text: fillPlaceholders(parsed.data.body, values),
-          replyTo: user.club.email ?? user.email,
-          brand,
-        };
-      }),
-    );
-    await db.$transaction([
-      db.meeting.update({ where: { id: meeting.id }, data: { invitationSentAt: new Date(), invitationCount: result.sent } }),
-      db.emailLog.create({ data: { clubId: user.clubId, subject: parsed.data.subject, recipients: result.sent, failed: result.failed } }),
-    ]);
-    await logActivity({ clubId: user.clubId, userId: user.id, action: "meeting_invited", detail: `${meeting.title}: ${result.sent}` });
-    summary = result.failed
-      ? `Einladung an ${result.sent} Mitglieder gesendet, ${result.failed} fehlgeschlagen.`
-      : `Einladung an ${result.sent} Mitglieder gesendet.`;
+    const result = await startMailing(user.club, {
+      kind: "MEETING",
+      subject: parsed.data.subject,
+      body: parsed.data.body,
+      replyTo: user.club.email ?? user.email,
+      meetingId: meeting.id,
+      recipients: members.map((m) => ({
+        memberId: m.id,
+        email: m.email,
+        name: `${m.firstName} ${m.lastName}`,
+        values: { vorname: m.firstName, nachname: m.lastName, verein: user.club.name, datum: formatDateTime(meeting.startsAt), ort: meeting.location ?? "" },
+      })),
+    });
+    await logActivity({ clubId: user.clubId, userId: user.id, action: "meeting_invited", detail: `${meeting.title}: ${result.total}` });
+    summary = mailingSummary(result, "Einladung");
   } catch (e) {
     return handleError(e);
   }
-  await flash(summary);
+  await flash(summary.text, summary.tone);
   redirect(`/versammlungen/${meetingId}`);
 }
 
