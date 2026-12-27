@@ -27,7 +27,7 @@ async function reset() {
     where: { clubId, email: "mitglied@demo.at" },
     data: { sepaIban: null, sepaMandateRef: null, sepaMandateDate: null, sepaMandateOnline: false },
   });
-  await db.club.update({ where: { id: clubId }, data: { reminderAfterDays: null, reminderMax: 2, feeYear: null } });
+  await db.club.update({ where: { id: clubId }, data: { reminderAfterDays: null, reminderMax: 2, feeYear: year, feeYearStartedAt: null } });
 }
 
 test.beforeAll(reset);

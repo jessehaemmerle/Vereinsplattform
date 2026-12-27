@@ -3,7 +3,7 @@ title: Mitgliedsbeiträge
 description: Jahresbeitrag festlegen, Zahlungen buchen, offene Beiträge finden und erinnern.
 ---
 
-Jedes Mitglied hat einen **Jahresbeitrag**, den du im Mitgliederformular einträgst (`0` = beitragsfrei). Bezahlt oder offen gilt immer für das **laufende Beitragsjahr**. Das ist normalerweise das Kalenderjahr. Ihr könnt das nächste aber auch früher beginnen (siehe unten).
+Jedes Mitglied hat einen **Jahresbeitrag**, den du im Mitgliederformular einträgst (`0` = beitragsfrei). Bezahlt oder offen gilt immer für das **laufende Beitragsjahr**. Es wechselt nicht von selbst: Ihr schließt ein Jahr ab, wenn alle Zahlungen dafür gebucht sind (siehe unten).
 
 Oben auf den Seiten **Mitglieder** und **Finanzen** siehst du, wie viele Beiträge im laufenden Jahr bezahlt sind und wie viel noch offen ist. Von dort kommst du auch direkt zu den **Beitragsrechnungen**.
 
@@ -16,27 +16,38 @@ Dabei passiert automatisch:
 - Der Beitrag gilt als **bezahlt**, auch im [Mitgliederbereich](/mitgliederbereich) des Mitglieds.
 - Im [Kassabuch](/kassabuch) entsteht eine **Einnahme** in der Kategorie **Mitgliedsbeitrag** mit dem Namen des Mitglieds.
 
+**Buchungsdatum:** Vorgeschlagen ist heute. Ist das Geld früher eingegangen, zum Beispiel am Freitag, und du schaust erst am Montag aufs Konto, stellst du das Datum um:
+
+- Auf der Detailseite des Mitglieds steht das Feld **Buchungsdatum** direkt neben dem Knopf.
+- In der Mitgliederliste stellst du über der Tabelle das **Buchungsdatum für „Zahlung buchen“** ein. Es gilt dann für jede Zahlung, die du buchst, bis du es wieder änderst. Der Knopf zeigt das Datum an, solange es nicht heute ist.
+
+Ein Datum in der Zukunft geht nicht, eines vor dem 1. Jänner des Vorjahres auch nicht (das fängt Tippfehler beim Jahr ab), und in einem Jahr, das die [Rechnungsprüfung](/rechnungspruefung) schon abgeschlossen hat, ebenfalls nicht. Das Datum entscheidet, in welchem Jahr die Einnahme im Kassabuch steht. Für welches **Beitragsjahr** die Zahlung zählt, hängt nicht vom Datum ab, sondern vom laufenden Beitragsjahr.
+
 Buchen dürfen Vereins-Admin und Kassier.
 
 ## Zahlung zurücknehmen
 
 Falsch geklickt? **Zahlung zurücknehmen** (Liste: **Zurücknehmen**) setzt den Beitrag wieder auf offen und löscht die automatische Buchung im Kassabuch.
 
-Automatische Beitragsbuchungen lassen sich im Kassabuch nicht bearbeiten – nimm die Zahlung beim Mitglied zurück und buche sie neu.
+Automatische Beitragsbuchungen lassen sich im Kassabuch nicht bearbeiten – nimm die Zahlung beim Mitglied zurück und buche sie neu. So korrigierst du auch ein falsches Buchungsdatum.
 
-## Bezahlstatus zurücksetzen (neues Beitragsjahr)
+## Beitragsjahr abschließen (neues Beitragsjahr beginnen)
 
-Am **1. Jänner** stehen alle Beiträge von selbst wieder auf **offen**. Ihr müsst dafür nichts tun.
+Das Beitragsjahr wechselt **nicht von selbst**. Auch nach dem 1. Jänner läuft das alte Jahr weiter, bis ihr es abschließt. So könnt ihr Zahlungen, die noch für das alte Jahr eingehen, in Ruhe buchen.
 
-Sammelt ihr die Beiträge schon früher ein, etwa bei der Jahreshauptversammlung im Dezember oder für eine Saison ab Herbst, klicke auf **Mitglieder** oder **Finanzen** auf **Bezahlstatus zurücksetzen (… beginnen)**. Dann gilt:
+Sind alle Beiträge des Jahres gebucht, klicke auf **Mitglieder** oder **Finanzen** auf **… abschließen, … beginnen**. Dann gilt:
 
 - Alle Beiträge stehen für das neue Jahr auf **offen**.
 - **Nichts wird gelöscht.** Zahlungen und Rechnungen des alten Jahres bleiben im Kassabuch und unter Rechnungen.
 - Neue Zahlungen und [Beitragsrechnungen](/beitragsrechnungen) gelten ab jetzt für das neue Jahr.
 
-Du kannst nur ein Jahr im Voraus beginnen. Versehentlich geklickt? Mit **Zurück zu …** stellst du das alte Jahr wieder her, solange für das neue Jahr noch keine Zahlung gebucht und keine Rechnung erstellt ist.
+**Erinnerung:** Läuft das alte Beitragsjahr am 15. Jänner noch, erinnert euch die Plattform daran: mit einem Punkt unter „Zu erledigen“ auf der Übersicht, einem Hinweis bei den Mitgliedsbeiträgen und einmal per E-Mail an Vereins-Admin und Kassier. Es passiert trotzdem nichts von selbst.
 
-Zurücksetzen dürfen Vereins-Admin und Kassier.
+**Früher beginnen:** Sammelt ihr die Beiträge schon vor dem Jahreswechsel ein, etwa bei der Jahreshauptversammlung im Dezember oder für eine Saison ab Herbst, könnt ihr das nächste Jahr auch vorher beginnen, höchstens ein Jahr im Voraus.
+
+**Zurücknehmen:** Zu früh abgeschlossen, oder es ist doch noch eine Zahlung für das alte Jahr gekommen? Mit **Zurück zu …** stellst du das alte Jahr wieder her, solange für das neue Jahr noch keine Zahlung gebucht und keine Rechnung erstellt ist.
+
+Abschließen und zurücknehmen dürfen Vereins-Admin und Kassier.
 
 ## Offene Beiträge finden
 

@@ -29,6 +29,17 @@ export async function register() {
     setInterval(run, 6 * 3_600_000).unref();
   }
 
+  // The old fee year still running two weeks into the new calendar year: one mail per club and year.
+  if (process.env.FEE_YEAR_REMINDERS !== "off") {
+    const { sendFeeYearReminders } = await import("@/lib/fee-year-reminder");
+    const run = () =>
+      sendFeeYearReminders()
+        .then((n) => n && console.info(`[reminders] ${n} Erinnerungen an das Beitragsjahr versendet`))
+        .catch((e) => console.error("[reminders] Beitragsjahr-Erinnerungen fehlgeschlagen", e));
+    setTimeout(run, 100_000).unref();
+    setInterval(run, 6 * 3_600_000).unref();
+  }
+
   // Day-before reminders for helper shifts: hourly, so a shift starting tomorrow evening is not reminded at dawn today.
   if (process.env.SHIFT_REMINDERS !== "off") {
     const { sendShiftReminders } = await import("@/lib/shifts");

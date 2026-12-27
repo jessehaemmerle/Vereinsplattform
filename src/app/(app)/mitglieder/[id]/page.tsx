@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Mail, Pencil, Send } from "lucide-react";
 import { db } from "@/lib/db";
-import { currentFeeYear } from "@/lib/fee-year";
+import { currentFeeYear, earliestFeeDate } from "@/lib/fee-year";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
 import { ageOn, formatDate, formatDateTime, formatEur, toDateInput, viennaDay } from "@/lib/format";
@@ -11,6 +11,7 @@ import { Badge, Dl, PageHeader, Panel } from "@/components/ui/misc";
 import { ActionButton } from "@/components/ui/confirm-form";
 import { STATUS_LABELS, STATUS_TONES } from "../schema";
 import { deleteMember, inviteMember, toggleFee } from "../actions";
+import { FeePayForm } from "@/components/members/fee-pay";
 import { resetUserMfa } from "../../einstellungen/actions";
 import { hasFeature } from "@/lib/features";
 import { X } from "lucide-react";
@@ -34,6 +35,8 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   if (!member) notFound();
   const year = currentFeeYear(user.club);
   const paid = member.feePaidYear === year;
+  // the day the fee of this year was booked for
+  const paidOn = paid ? (member.transactions.find((t) => t.feeYear === year)?.date ?? null) : null;
   const canWrite = can(user.role, "members:write");
   const canMail = can(user.role, "mail:send") && user.club.modules.includes("KOMMUNIKATION");
   const address = [member.street, [member.zip, member.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
@@ -133,17 +136,25 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                 <p className="mt-1 mb-4">
                   <Badge tone={paid ? "ok" : "warn"}>{paid ? "bezahlt" : "offen"}</Badge>
                 </p>
-                {can(user.role, "fees:write") && (
-                  <ActionButton
-                    action={toggleFee}
-                    fields={{ id: member.id, want: paid ? "revert" : "pay" }}
-                    variant={paid ? "ghost" : "primary"}
-                    size="md"
-                    confirm={paid ? "Zahlung zurücknehmen? Die automatische Buchung wird gelöscht." : undefined}
-                  >
-                    {paid ? "Zahlung zurücknehmen" : "Als bezahlt buchen"}
-                  </ActionButton>
+                {paidOn && (
+                  <p className="text-muted -mt-2 mb-4 text-sm" data-testid="fee-paid-on">
+                    Gebucht mit Datum {formatDate(paidOn)}
+                  </p>
                 )}
+                {can(user.role, "fees:write") &&
+                  (paid ? (
+                    <ActionButton
+                      action={toggleFee}
+                      fields={{ id: member.id, want: "revert" }}
+                      variant="ghost"
+                      size="md"
+                      confirm="Zahlung zurücknehmen? Die automatische Buchung wird gelöscht."
+                    >
+                      Zahlung zurücknehmen
+                    </ActionButton>
+                  ) : (
+                    <FeePayForm action={toggleFee} memberId={member.id} today={toDateInput(viennaDay())} earliest={toDateInput(earliestFeeDate(year))} />
+                  ))}
               </>
             )}
           </Panel>

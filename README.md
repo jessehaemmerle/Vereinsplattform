@@ -9,7 +9,7 @@ Mandantenfähige Vereinsverwaltung: Mitglieder, Beiträge, Kassabuch, Termine, D
 | Bereich | Was es kann |
 |---|---|
 | **Mitglieder** | Anlegen, bearbeiten, Status (aktiv, passiv, Ehrenmitglied, ausgetreten), Suche und Filter, CSV-Import (Strichpunkt oder Komma, deutsche Datums- und Betragsformate) und CSV-Export, Geburtstagsliste |
-| **Beiträge** | Jahresbeitrag pro Mitglied oder über **Beitragskategorien** (Erwachsene, Jugend, Familie …; Betrag ändern = alle Mitglieder der Kategorie zahlen den neuen), „bezahlt“ bucht automatisch eine Einnahme, Zurücknehmen entfernt sie wieder; Filter „Beitrag offen“; Beitragsjahr vorzeitig beginnen |
+| **Beiträge** | Jahresbeitrag pro Mitglied oder über **Beitragskategorien** (Erwachsene, Jugend, Familie …; Betrag ändern = alle Mitglieder der Kategorie zahlen den neuen), „bezahlt“ bucht automatisch eine Einnahme, Zurücknehmen entfernt sie wieder; Buchungsdatum wählbar; Filter „Beitrag offen“; das Beitragsjahr wechselt nur, wenn der Verein es abschließt (Erinnerung ab 15. Jänner, abschaltbar mit `FEE_YEAR_REMINDERS=off`) |
 | **Finanzen** | Kassabuch mit Einnahmen und Ausgaben, Kategorien, Jahresübertrag (Endbestand → Anfangsbestand des Folgejahres), CSV-Export, PDF-Berichte: Jahresabschluss, Buchungsjournal mit laufendem Stand, Summen nach Kategorie, Jahressalden |
 | **Budget** | Plan je Kategorie und Jahr, laufender Vergleich mit dem Kassabuch (Abweichung, Verbrauch im Verhältnis zum Jahr), Übernahme aus Vorjahres-Budget oder -Ergebnis, PDF für die Generalversammlung |
 | **Rechnungsprüfung** | Eigene Rolle für die Rechnungsprüfer (§ 21 VerG): Buchungen abhaken, Rückfragen an den Kassier, Prüfbericht als PDF mit Empfehlung zur Entlastung; das geprüfte Jahr ist danach für Änderungen gesperrt |
@@ -152,7 +152,7 @@ docker compose up -d --build
 
 **E-Mail ohne SMTP:** Sperrt der Hoster ausgehend die Mailports (25/465/587), geht der Versand auch über die HTTPS-Schnittstelle von [Lettermint](https://lettermint.co): `LETTERMINT_API_TOKEN` (Projekt-Token) und `MAIL_FROM` mit einer in Lettermint bestätigten Domain setzen, dann `docker compose up -d`. Prüfen unter *Plattform-Verwaltung → Rechtliches → Test-E-Mail*.
 
-**Push-Benachrichtigungen** brauchen keine Einrichtung: Das Schlüsselpaar (VAPID) entsteht beim ersten Gebrauch und liegt verschlüsselt mit `APP_SECRET` in der Datenbank. Wer es selbst vorgeben will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY`. Hintergrundjobs lassen sich mit `INVOICE_REMINDERS=off`, `LICENSE_REMINDERS=off` und `SHIFT_REMINDERS=off` abschalten.
+**Push-Benachrichtigungen** brauchen keine Einrichtung: Das Schlüsselpaar (VAPID) entsteht beim ersten Gebrauch und liegt verschlüsselt mit `APP_SECRET` in der Datenbank. Wer es selbst vorgeben will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY`. Hintergrundjobs lassen sich mit `INVOICE_REMINDERS=off`, `LICENSE_REMINDERS=off`, `SHIFT_REMINDERS=off` und `FEE_YEAR_REMINDERS=off` abschalten.
 
 ### Erste Schritte
 

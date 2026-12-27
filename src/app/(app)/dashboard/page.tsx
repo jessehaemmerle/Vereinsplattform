@@ -2,7 +2,7 @@ import { activityLabel } from "@/lib/activity-labels";
 import Link from "next/link";
 import { Cake, Medal } from "lucide-react";
 import { db } from "@/lib/db";
-import { currentFeeYear, openFeeWhere } from "@/lib/fee-year";
+import { currentFeeYear, feeDueWhere, feeYearOverdue, openFeeWhere } from "@/lib/fee-year";
 import { requirePermission } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { activeLicense } from "@/lib/license";
@@ -94,6 +94,9 @@ export default async function DashboardPage() {
       href: `/pruefung/${queries[0].audit.year}?filter=rueckfragen`,
       text: `${queries.length} ${queries.length === 1 ? "Rückfrage" : "Rückfragen"} der Rechnungsprüfer offen`,
     });
+  // the fee year never changes by itself: two weeks into the new year, remind whoever books the fees
+  if (mods.has("MITGLIEDER") && can(user.role, "fees:write") && feeYearOverdue(club) && (await db.member.count({ where: feeDueWhere(clubId) })))
+    todo.push({ href: "/mitglieder", text: `Beitragsjahr ${year} abschließen: es ist schon ${calYear}, und alle Beiträge zählen noch für ${year}` });
   if (can(user.role, "audit:write") && mods.has("FINANZEN") && !openAudit?.completedAt)
     todo.push({ href: `/pruefung/${calYear - 1}`, text: `Rechnungsprüfung ${calYear - 1} ${openAudit ? "fortsetzen" : "beginnen"}` });
   const understaffed = new Map<string, { title: string; free: number }>();

@@ -1,21 +1,43 @@
-import { viennaYear } from "@/lib/format";
+import { viennaDateString, viennaYear } from "@/lib/format";
+
+type FeeClub = { feeYear: number | null; createdAt: Date };
 
 /**
- * The year membership fees are currently collected for. It follows the calendar year by itself;
- * a club can start the next fee year early ("Beitragsjahr beginnen"), at most one year ahead.
+ * The year membership fees are currently collected for. It does not follow the calendar: payments for the old
+ * year may still come in after New Year, so the year stays until the board closes it by starting the next one.
+ * A club that never did is in the year it was created.
  */
-export function currentFeeYear(club: { feeYear: number | null }, today = new Date()) {
-  return Math.max(club.feeYear ?? 0, viennaYear(today));
+export function currentFeeYear(club: FeeClub) {
+  return club.feeYear ?? viennaYear(club.createdAt);
 }
 
-/** Whether the next fee year can be started now (only one year ahead of the calendar). */
-export function canStartNextFeeYear(club: { feeYear: number | null }, today = new Date()) {
-  return currentFeeYear(club, today) === viennaYear(today);
+/** Whether the next fee year can be started now: at most one year ahead of the calendar. */
+export function canStartNextFeeYear(club: FeeClub, today = new Date()) {
+  return currentFeeYear(club) <= viennaYear(today);
 }
 
-/** Whether the fee year was started early and can be set back to the calendar year. */
-export function startedEarly(club: { feeYear: number | null }, today = new Date()) {
-  return currentFeeYear(club, today) > viennaYear(today);
+/** Whether the fee year is ahead of the calendar year. */
+export function startedEarly(club: FeeClub, today = new Date()) {
+  return currentFeeYear(club) > viennaYear(today);
+}
+
+/** Whether the calendar year has moved on while the old fee year is still running. */
+export function feeYearBehind(club: FeeClub, today = new Date()) {
+  return currentFeeYear(club) < viennaYear(today);
+}
+
+/** From this day of the new year on, the board is reminded that the old fee year is still running. */
+const FEE_YEAR_REMINDER_FROM = "01-15";
+
+/** Two weeks after New Year the old fee year should be closed: time for a reminder. */
+export function feeYearOverdue(club: FeeClub, today = new Date()) {
+  const day = viennaDateString(today);
+  return feeYearBehind(club, today) && day >= `${day.slice(0, 4)}-${FEE_YEAR_REMINDER_FROM}`;
+}
+
+/** The earliest day a payment for this fee year can be dated: fees are sometimes paid ahead, but not years ahead (catches a mistyped year). */
+export function earliestFeeDate(feeYear: number) {
+  return new Date(Date.UTC(feeYear - 1, 0, 1));
 }
 
 /** Members who owe a fee at all: not left, fee above zero. */
