@@ -1,30 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { canStartNextFeeYear, currentFeeYear, startedEarly } from "./fee-year";
+import { canStartNextFeeYear, currentFeeYear, earliestFeeDate, feeYearBehind, feeYearOverdue, startedEarly } from "./fee-year";
 
-const nov2026 = new Date("2026-11-30T12:00:00Z");
-const jan2027 = new Date("2027-01-02T12:00:00Z");
+const at = (iso: string) => new Date(iso);
+const club = (feeYear: number | null, createdAt = "2026-03-10T09:00:00Z") => ({ feeYear, createdAt: at(createdAt) });
 
 describe("fee year", () => {
-  it("follows the calendar year when never started by hand", () => {
-    expect(currentFeeYear({ feeYear: null }, nov2026)).toBe(2026);
-    expect(canStartNextFeeYear({ feeYear: null }, nov2026)).toBe(true);
-    expect(startedEarly({ feeYear: null }, nov2026)).toBe(false);
+  it("does not change by itself at New Year", () => {
+    const c = club(2026);
+    // the year is what is stored; no date goes into it
+    expect(currentFeeYear(c)).toBe(2026);
+    expect(feeYearBehind(c, at("2026-12-31T12:00:00Z"))).toBe(false);
+    expect(feeYearBehind(c, at("2027-01-01T12:00:00Z"))).toBe(true);
   });
 
-  it("can be started one year early, but not further", () => {
-    const club = { feeYear: 2027 };
-    expect(currentFeeYear(club, nov2026)).toBe(2027);
-    expect(canStartNextFeeYear(club, nov2026)).toBe(false);
-    expect(startedEarly(club, nov2026)).toBe(true);
+  it("is the year of its creation for a club that never started one", () => {
+    expect(currentFeeYear(club(null))).toBe(2026);
+    // Vienna time: created half an hour after midnight on New Year's Day there
+    expect(currentFeeYear(club(null, "2026-12-31T23:30:00Z"))).toBe(2027);
   });
 
-  it("catches up with the calendar: an old early start is just the current year", () => {
-    expect(currentFeeYear({ feeYear: 2027 }, jan2027)).toBe(2027);
-    expect(startedEarly({ feeYear: 2027 }, jan2027)).toBe(false);
-    expect(currentFeeYear({ feeYear: 2025 }, jan2027)).toBe(2027);
+  it("can be started for the next calendar year at most", () => {
+    const nov2026 = at("2026-11-30T12:00:00Z");
+    expect(canStartNextFeeYear(club(2026), nov2026)).toBe(true);
+    expect(startedEarly(club(2026), nov2026)).toBe(false);
+    expect(canStartNextFeeYear(club(2027), nov2026)).toBe(false);
+    expect(startedEarly(club(2027), nov2026)).toBe(true);
+    // a club that fell behind catches up one year at a time
+    expect(canStartNextFeeYear(club(2024), nov2026)).toBe(true);
   });
 
-  it("uses Vienna time around new year", () => {
-    expect(currentFeeYear({ feeYear: null }, new Date("2026-12-31T23:30:00Z"))).toBe(2027);
+  it("is overdue two weeks after New Year, not before, and not once the year was started", () => {
+    const c = club(2026);
+    expect(feeYearOverdue(c, at("2026-12-31T12:00:00Z"))).toBe(false);
+    expect(feeYearOverdue(c, at("2027-01-01T12:00:00Z"))).toBe(false);
+    expect(feeYearOverdue(c, at("2027-01-14T22:00:00Z"))).toBe(false);
+    // 14 January, 23:30 UTC is already the 15th in Vienna
+    expect(feeYearOverdue(c, at("2027-01-14T23:30:00Z"))).toBe(true);
+    expect(feeYearOverdue(c, at("2027-08-01T12:00:00Z"))).toBe(true);
+    expect(feeYearOverdue(club(2027), at("2027-01-20T12:00:00Z"))).toBe(false);
+  });
+
+  it("accepts payment dates from the year before the fee year on", () => {
+    expect(earliestFeeDate(2027).toISOString()).toBe("2026-01-01T00:00:00.000Z");
   });
 });

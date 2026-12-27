@@ -129,7 +129,13 @@ model Club {
   taxMode           TaxMode       @default(NICHT_STEUERBAR)
   invoicePrefix     String        @default("RE")
   paymentTermsDays  Int           @default(14)
-  feeYear           Int? /// fee year started early by hand; the calendar year applies when it is higher or unset
+  /// Fee year the club is in. It never moves by itself: the board closes a year by starting the next one.
+  /// Unset for a club that never did: the year the club was created.
+  feeYear           Int?
+  /// when the current fee year was started by hand – that start can be undone until something is booked for it
+  feeYearStartedAt  DateTime?
+  /// calendar year in which the board was reminded by e-mail that the old fee year is still running
+  feeYearReminded   Int?
   creditorId        String? /// SEPA-Gläubiger-ID (Creditor Identifier) for direct debits
   /// automatic payment reminders: days after the due date (and between reminders); null = off
   reminderAfterDays Int?

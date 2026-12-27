@@ -16,9 +16,9 @@ import { issueToken } from "@/lib/tokens";
 import { clubUrl } from "@/lib/hosts";
 import { mailBrand } from "@/lib/branding";
 import { startMailing } from "@/lib/mailing";
-import { viennaDay } from "@/lib/format";
+import { formatDate, viennaDay } from "@/lib/format";
 import { bookFeePayment, markPaid, revertFeePayment } from "@/lib/invoices";
-import { canStartNextFeeYear, currentFeeYear, startedEarly } from "@/lib/fee-year";
+import { canStartNextFeeYear, currentFeeYear, earliestFeeDate } from "@/lib/fee-year";
 import { mandateReference } from "@/lib/sepa";
 import { memberSchema } from "./schema";
 
@@ -152,7 +152,26 @@ export async function deleteMember(formData: FormData) {
   redirect("/mitglieder");
 }
 
-/** Marks this year's fee as paid (books the income) or reverts it (removes the automatic booking). */
+/**
+ * The day a fee payment is booked for: today, or the day the board enters (the money came in on Friday,
+ * the account is checked on Monday). A real date, not in the future and not before the year ahead of the fee year.
+ */
+function feePaidOn(raw: FormDataEntryValue | null, feeYear: number): Date | string {
+  const today = viennaDay();
+  if (raw === null || raw === "") return today;
+  const text = String(raw);
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00Z`) : null;
+  // "2026-02-31" must not quietly become the 3rd of March
+  if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== text) return "Das Buchungsdatum ist kein gültiger Tag.";
+  if (day.getTime() > today.getTime()) return "Das Buchungsdatum liegt in der Zukunft.";
+  if (day.getTime() < earliestFeeDate(feeYear).getTime())
+    return `Das Buchungsdatum liegt zu weit zurück: für den Beitrag ${feeYear} frühestens der ${formatDate(earliestFeeDate(feeYear))}.`;
+  return day;
+}
+
+/**
+ * Marks this year's fee as paid (books the income, on the day given) or reverts it (removes the automatic booking).
+ */
 export async function toggleFee(formData: FormData) {
   const id = String(formData.get("id"));
   const back = String(formData.get("back") ?? `/mitglieder/${id}`);
@@ -174,13 +193,19 @@ export async function toggleFee(formData: FormData) {
       await revertFeePayment(issuer, id, year);
       await flash(`Beitrag ${year} für ${member.firstName} ${member.lastName} wieder auf offen gesetzt.`);
     } else {
+      const paidOn = feePaidOn(formData.get("date"), year);
+      if (typeof paidOn === "string") {
+        await flash(paidOn, "error");
+        return;
+      }
       // an open fee invoice is settled together with the fee
       const invoice = await db.invoice.findFirst({
         where: { issuerClubId: user.clubId, recipientMemberId: id, feeYear: year, kind: "INVOICE", status: "ISSUED" },
       });
-      if (invoice) await markPaid(issuer, invoice.id, viennaDay());
-      else await db.$transaction((tx) => bookFeePayment(tx, user.clubId, id, year, Math.round(Number(member.fee) * 100), viennaDay(), null));
-      await flash(invoice ? `Beitrag ${year} verbucht, Rechnung ${invoice.number} als bezahlt markiert.` : `Beitrag ${year} verbucht.`);
+      if (invoice) await markPaid(issuer, invoice.id, paidOn);
+      else await db.$transaction((tx) => bookFeePayment(tx, user.clubId, id, year, Math.round(Number(member.fee) * 100), paidOn, null));
+      const when = paidOn.getTime() === viennaDay().getTime() ? "" : ` mit Datum ${formatDate(paidOn)}`;
+      await flash(invoice ? `Beitrag ${year}${when} verbucht, Rechnung ${invoice.number} als bezahlt markiert.` : `Beitrag ${year}${when} verbucht.`);
     }
     await logActivity({ clubId: user.clubId, userId: user.id, action: "fee_toggled", detail: `${member.firstName} ${member.lastName}` });
   });
@@ -190,8 +215,9 @@ export async function toggleFee(formData: FormData) {
 }
 
 /**
- * Starts the next fee year early: every fee shows as open again for the new year. Nothing is deleted –
- * payments and invoices of the old year stay in the cash book and under invoices.
+ * Closes the fee year by starting the next one: every fee shows as open again for the new year. This never
+ * happens by itself. Nothing is deleted – payments and invoices of the old year stay in the cash book and
+ * under invoices.
  */
 export async function startFeeYear(formData: FormData) {
   const back = String(formData.get("back") ?? "/mitglieder");
@@ -204,7 +230,7 @@ export async function startFeeYear(formData: FormData) {
       await flash(`Das Beitragsjahr ${year} läuft bereits.`, "error");
       return;
     }
-    await db.club.update({ where: { id: user.clubId }, data: { feeYear: year + 1 } });
+    await db.club.update({ where: { id: user.clubId }, data: { feeYear: year + 1, feeYearStartedAt: new Date() } });
     await logActivity({ clubId: user.clubId, userId: user.id, action: "fee_year_started", detail: String(year + 1) });
     await flash(`Beitragsjahr ${year + 1} begonnen. Alle Beiträge stehen für ${year + 1} auf offen, die Zahlungen von ${year} bleiben erhalten.`);
   });
@@ -212,12 +238,12 @@ export async function startFeeYear(formData: FormData) {
   redirect(safePath(back, "/mitglieder"));
 }
 
-/** Undoes an early start, as long as nothing was paid or invoiced for the new year yet. */
+/** Takes the start of the fee year back (a payment for the old year turned up), as long as nothing was paid or invoiced for the new year yet. */
 export async function revertFeeYear(formData: FormData) {
   const back = String(formData.get("back") ?? "/mitglieder");
   await guarded(async () => {
     const user = await writer("fees:write", "MITGLIEDER");
-    if (!startedEarly(user.club)) return;
+    if (!user.club.feeYearStartedAt) return;
     const year = currentFeeYear(user.club);
     const [payments, invoices] = await Promise.all([
       db.transaction.count({ where: { clubId: user.clubId, feeYear: year } }),
@@ -230,7 +256,8 @@ export async function revertFeeYear(formData: FormData) {
       );
       return;
     }
-    await db.club.update({ where: { id: user.clubId }, data: { feeYear: null } });
+    // one step back only: the year before that was not started in this sitting
+    await db.club.update({ where: { id: user.clubId }, data: { feeYear: year - 1, feeYearStartedAt: null } });
     await logActivity({ clubId: user.clubId, userId: user.id, action: "fee_year_reverted", detail: String(year - 1) });
     await flash(`Zurück auf das Beitragsjahr ${year - 1}.`);
   });

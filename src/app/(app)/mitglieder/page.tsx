@@ -2,16 +2,17 @@ import Link from "next/link";
 import type { MemberStatus, Prisma } from "@prisma/client";
 import { Award, Download, Inbox, Plus, Tags, Upload, UsersRound } from "lucide-react";
 import { db } from "@/lib/db";
-import { currentFeeYear, openFeeWhere } from "@/lib/fee-year";
+import { currentFeeYear, earliestFeeDate, openFeeWhere } from "@/lib/fee-year";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
-import { formatEur } from "@/lib/format";
+import { formatDate, formatEur, toDateInput, viennaDay } from "@/lib/format";
 import { LinkButton, buttonClass } from "@/components/ui/button";
 import { Badge, EmptyState, PageHeader, Table, Td } from "@/components/ui/misc";
 import { ActionButton } from "@/components/ui/confirm-form";
 import { STATUS_LABELS, STATUS_TONES } from "./schema";
 import { FeeYearPanel } from "@/components/members/fee-year-panel";
 import { toggleFee } from "./actions";
+import { BookingDateField } from "@/components/members/fee-pay";
 import { hasFeature } from "@/lib/features";
 import { groupOptions, inGroups } from "@/lib/groups";
 
@@ -29,9 +30,12 @@ const FILTERS: { value: string; label: string }[] = [
   { value: "offen", label: "Beitrag offen" },
 ];
 
-export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; gruppe?: string }> }) {
+export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; gruppe?: string; datum?: string }> }) {
   const user = await staff("members:read", "MITGLIEDER");
-  const { q = "", status = "", gruppe = "" } = await searchParams;
+  const { q = "", status = "", gruppe = "", datum = "" } = await searchParams;
+  // the day payments booked from this list are dated: today unless the board chose an earlier one (checked again when booking)
+  const today = toDateInput(viennaDay());
+  const bookingDate = /^\d{4}-\d{2}-\d{2}$/.test(datum) && datum <= today ? datum : today;
   const groups = await groupOptions(user.club);
   const year = currentFeeYear(user.club);
 
@@ -61,7 +65,8 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
   ]);
   const canWrite = can(user.role, "members:write");
   const canFees = can(user.role, "fees:write");
-  const back = `/mitglieder?${new URLSearchParams({ q, status, gruppe }).toString()}`;
+  const back = `/mitglieder?${new URLSearchParams({ q, status, gruppe, ...(bookingDate === today ? {} : { datum: bookingDate }) }).toString()}`;
+  const anyOpen = canFees && members.some((m) => Number(m.fee) > 0 && m.status !== "AUSGETRETEN" && m.feePaidYear !== year);
 
   return (
     <>
@@ -132,8 +137,11 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
             ))}
           </select>
         )}
+        {bookingDate !== today && <input type="hidden" name="datum" value={bookingDate} />}
         <button className={buttonClass("secondary")}>Anzeigen</button>
       </form>
+
+      {anyOpen && <BookingDateField value={bookingDate} today={today} earliest={toDateInput(earliestFeeDate(year))} keep={{ q, status, gruppe }} />}
 
       {members.length === LIST_LIMIT && (
         <p className="border-brass/40 bg-brass-soft mb-4 rounded-md border px-4 py-3 text-sm" role="status">
@@ -185,11 +193,15 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
                   {canFees && Number(m.fee) > 0 && m.status !== "AUSGETRETEN" && (
                     <ActionButton
                       action={toggleFee}
-                      fields={{ id: m.id, back, want: paid ? "revert" : "pay" }}
+                      fields={{ id: m.id, back, want: paid ? "revert" : "pay", ...(paid ? {} : { date: bookingDate }) }}
                       variant={paid ? "ghost" : "secondary"}
                       confirm={paid ? "Zahlung zurücknehmen? Die automatische Buchung wird gelöscht." : undefined}
                     >
-                      {paid ? "Zurücknehmen" : "Zahlung buchen"}
+                      {paid
+                        ? "Zurücknehmen"
+                        : bookingDate === today
+                          ? "Zahlung buchen"
+                          : `Zahlung buchen (${formatDate(new Date(`${bookingDate}T00:00:00Z`))})`}
                     </ActionButton>
                   )}
                 </Td>
