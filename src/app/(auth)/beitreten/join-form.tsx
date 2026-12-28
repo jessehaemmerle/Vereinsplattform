@@ -28,13 +28,13 @@ export function JoinForm({
         <Input label="Vorname" name="firstName" required autoComplete="given-name" />
         <Input label="Nachname" name="lastName" required autoComplete="family-name" />
         <Input label="E-Mail" name="email" type="email" required autoComplete="email" />
-        <Input label="Telefon (optional)" name="phone" type="tel" autoComplete="tel" />
+        <Input label="Telefon" name="phone" type="tel" required autoComplete="tel" />
         <Input label="Geburtsdatum (optional)" name="birthday" type="date" autoComplete="bday" />
       </FormGrid>
-      <Input label="Straße und Hausnummer (optional)" name="street" autoComplete="street-address" />
+      <Input label="Straße und Hausnummer" name="street" required autoComplete="street-address" />
       <div className="grid grid-cols-[7rem_1fr] gap-5">
-        <Input label="PLZ" name="zip" autoComplete="postal-code" />
-        <Input label="Ort" name="city" autoComplete="address-level2" />
+        <Input label="PLZ" name="zip" required autoComplete="postal-code" />
+        <Input label="Ort" name="city" required autoComplete="address-level2" />
       </div>
       {categories.length > 0 && (
         <Select
