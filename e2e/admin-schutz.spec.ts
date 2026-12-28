@@ -14,7 +14,7 @@ test.afterAll(async () => {
 });
 
 test("Ein Vereins-Admin kann einen anderen nicht herabstufen; die Rolle gibt man selbst ab", async ({ page, browser }) => {
-  const obfrau = await db.user.findUniqueOrThrow({ where: { email: "obfrau@demo.at" } });
+  const obfrau = await db.user.findFirstOrThrow({ where: { email: "obfrau@demo.at" } });
   expect(obfrau.role).toBe("ADMIN");
   const second = await db.user.create({ data: { email, name, role: "VORSTAND", clubId: obfrau.clubId, passwordHash: obfrau.passwordHash } });
 
@@ -51,7 +51,7 @@ test("Ein Vereins-Admin kann einen anderen nicht herabstufen; die Rolle gibt man
 });
 
 test("Eine noch offene Admin-Einladung lässt sich zurücknehmen", async ({ page }) => {
-  const obfrau = await db.user.findUniqueOrThrow({ where: { email: "obfrau@demo.at" } });
+  const obfrau = await db.user.findFirstOrThrow({ where: { email: "obfrau@demo.at" } });
   // invited as admin to a mistyped address: nobody has set a password yet
   const invited = await db.user.create({ data: { email: `offen${stamp}@demo.at`, name: `Otto Offen ${stamp}`, role: "ADMIN", clubId: obfrau.clubId } });
   await db.token.create({

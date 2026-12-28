@@ -10,7 +10,7 @@ test.afterAll(() => db.$disconnect());
 test("Ausgetretenes Mitglied verliert den Zugang sofort", async ({ page, browser }) => {
   const stamp = Date.now();
   const email = `austritt${stamp}@demo.at`;
-  const template = await db.user.findUniqueOrThrow({ where: { email: "mitglied@demo.at" } });
+  const template = await db.user.findFirstOrThrow({ where: { email: "mitglied@demo.at" } });
   const user = await db.user.create({ data: { email, name: "Anton Austritt", role: "MITGLIED", clubId: template.clubId, passwordHash: template.passwordHash } });
   const member = await db.member.create({ data: { clubId: template.clubId!, userId: user.id, firstName: "Anton", lastName: `Austritt ${stamp}`, email } });
 

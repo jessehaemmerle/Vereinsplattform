@@ -36,23 +36,46 @@ async function belongsHere(user: Pick<User, "clubId" | "isPlatformAdmin">) {
   return false;
 }
 
+/**
+ * The login for this address on this host. An address is unique within a club, not across the platform: the same
+ * person can have a login in several clubs, each with its own password and second factor. So every lookup by
+ * address starts from the host the request came to, and never reaches into another club.
+ */
+async function loginHere(email: string) {
+  const tenant = await getTenant();
+  if (tenant.kind === "admin") {
+    return db.user.findFirst({ where: { email, isPlatformAdmin: true }, include: { member: true }, orderBy: { createdAt: "asc" } });
+  }
+  if (tenant.kind === "club" && tenant.club) {
+    return db.user.findUnique({ where: { clubId_email: { clubId: tenant.club.id, email } }, include: { member: true } });
+  }
+  return null;
+}
+
+/** Part of the rate-limit keys: failed attempts at one club must not lock the same address out at another. */
+async function hostKey() {
+  const tenant = await getTenant();
+  return tenant.kind === "club" ? (tenant.club?.id ?? "unknown") : tenant.kind;
+}
+
 export async function login(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = z.object({ email: zf.email(), password: z.string().min(1, "Passwort fehlt") }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fromZod(parsed.error);
   const { email, password } = parsed.data;
   const ip = await clientIp();
+  const host = await hostKey();
   // Only failed attempts count. Per IP and address; per address across IPs (guessing from many machines);
   // per IP across addresses (trying one password on many accounts). Every attempt is counted before the
   // password is checked and taken back on success: counting afterwards would let a burst of parallel
   // requests all pass the check while the slow hash comparison is still running.
   const limits: [string, number, number][] = [
-    [`login:${ip}:${email}`, 8, 15 * 60_000],
-    [`login-mail:${email}`, 30, 60 * 60_000],
+    [`login:${ip}:${host}:${email}`, 8, 15 * 60_000],
+    [`login-mail:${host}:${email}`, 30, 60 * 60_000],
     [`login-ip:${ip}`, 60, 15 * 60_000],
   ];
   const allowed = limits.map(([key, limit, windowMs]) => rateLimit(key, limit, windowMs));
   if (allowed.includes(false)) return { error: "Zu viele Anmeldeversuche. Bitte warte 15 Minuten." };
-  const user = await db.user.findUnique({ where: { email }, include: { member: true } });
+  const user = await loginHere(email);
   const valid = await verifyPassword(password, user?.passwordHash ?? null);
   // same message for "wrong password" and "account of another club" – no information about other tenants
   if (!user || !valid || !(await belongsHere(user))) return { error: "E-Mail oder Passwort stimmen nicht." };
@@ -87,9 +110,10 @@ export async function requestPasswordReset(_: FormState, formData: FormData): Pr
   if (!parsed.success) return fromZod(parsed.error);
   const ok = { ok: "Wenn ein Zugang mit dieser Adresse existiert, ist ein Link zum Zurücksetzen unterwegs. Er ist zwei Stunden gültig." };
   // per caller and per address: nobody can flood someone else's inbox with reset mails
-  if (!rateLimit(`reset:${await clientIp()}`, 5) || !rateLimit(`reset-mail:${parsed.data.email}`, 3, 60 * 60_000)) return ok;
+  if (!rateLimit(`reset:${await clientIp()}`, 5) || !rateLimit(`reset-mail:${await hostKey()}:${parsed.data.email}`, 3, 60 * 60_000)) return ok;
   const tenant = await getTenant();
-  const user = await db.user.findUnique({ where: { email: parsed.data.email } });
+  // only the login of this host: the same address may have another one in another club, which stays untouched
+  const user = await loginHere(parsed.data.email);
   const here = !!user && (await belongsHere(user));
   // After the response: the answer then takes the same time whether the address exists or not.
   after(async () => {
@@ -161,10 +185,10 @@ async function sendMemberAccess(club: Club, email: string) {
 
   let user = member.user;
   if (!user) {
-    const existing = await db.user.findUnique({ where: { email: member.email } });
+    const existing = await db.user.findUnique({ where: { clubId_email: { clubId: member.clubId, email: member.email } } });
     if (existing) {
-      // Address already has a login (e.g. a board account). Never issue a token for it here – "Passwort vergessen" covers that.
-      if (existing.clubId === member.clubId) await db.member.update({ where: { id: member.id }, data: { userId: existing.id } });
+      // Address already has a login in this club (e.g. a board account). Never issue a token for it here – "Passwort vergessen" covers that.
+      await db.member.update({ where: { id: member.id }, data: { userId: existing.id } });
       return;
     }
     user = await db.user.create({

@@ -21,7 +21,7 @@ Unter **Einstellungen** verwaltet der Vereins-Admin die Grunddaten des Vereins u
 
 Hier siehst du alle Vorstandszugänge mit Rolle und ob sie die Zwei-Faktor-Anmeldung nutzen.
 
-**Neuen Zugang einrichten:** Name, E-Mail und [Rolle](/rollen-und-rechte) eingeben und **Einladung senden**. Die Person bekommt eine E-Mail mit einem Link zum Festlegen des Passworts. Solange sie das nicht getan hat, steht **Einladung offen** dabei.
+**Neuen Zugang einrichten:** Name, E-Mail und [Rolle](/rollen-und-rechte) eingeben und **Einladung senden**. Die Person bekommt eine E-Mail mit einem Link zum Festlegen des Passworts. Solange sie das nicht getan hat, steht **Einladung offen** dabei. Hat die Person mit derselben E-Mail-Adresse schon einen Zugang bei einem anderen Verein auf der Plattform, stört das nicht: Bei euch bekommt sie einen eigenen Zugang mit eigenem Passwort, der andere bleibt, wie er ist.
 
 Bei bestehenden Zugängen kannst du die **Rolle** ändern, **Zugang entziehen** oder die **Zwei-Faktor-Anmeldung zurücksetzen**, falls jemand sein Handy verloren hat.
 

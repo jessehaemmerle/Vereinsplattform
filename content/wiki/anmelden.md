@@ -11,7 +11,7 @@ Du weißt die Adresse nicht mehr? Auf der Startseite gibt es rechts unten das Fe
 
 ![Anmeldeseite eines Vereins](/hilfe-bilder/anmelden.webp "Die Anmeldeseite trägt Farben, Logo und Begrüßungstext des Vereins.")
 
-> Ein Zugang gilt nur für einen Verein. Bist du in zwei Vereinen, hast du zwei Zugänge mit verschiedenen E-Mail-Adressen.
+> Ein Zugang gilt nur für einen Verein. Bist du in zwei Vereinen, zum Beispiel Kassier im einen und Mitglied im anderen, hast du zwei Zugänge: einen je Verein, jeweils unter der Adresse dieses Vereins. Die E-Mail-Adresse darf dieselbe sein. Passwort und Zwei-Faktor-Anmeldung legst du für jeden Verein eigens fest, und „Passwort vergessen“ wirkt nur auf den Verein, bei dem du es aufrufst.
 
 ## Erster Zugang mit Einladungslink
 
