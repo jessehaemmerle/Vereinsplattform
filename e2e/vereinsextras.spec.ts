@@ -100,6 +100,18 @@ test("Online-Beitritt: Antrag stellen und als Mitglied aufnehmen", async ({ page
   await page.getByLabel("Vorname").fill("Erika");
   await page.getByLabel("Nachname").fill("Probe");
   await page.getByLabel("E-Mail").fill("erika.probe@example.org");
+  // phone and address are required: the browser asks for them, and so does the server
+  for (const label of ["Telefon", "Straße und Hausnummer", "PLZ", "Ort"]) await expect(page.getByLabel(label, { exact: true })).toHaveAttribute("required", "");
+  await page.getByLabel(/Ich bin einverstanden/).check();
+  await page.locator("form [required]").evaluateAll((fields) => fields.forEach((f) => f.removeAttribute("required")));
+  await page.waitForTimeout(3200); // the form rejects submissions faster than a human
+  await page.getByRole("button", { name: "Antrag senden" }).click();
+  for (const message of ["Telefon fehlt", "Straße und Hausnummer fehlt", "PLZ fehlt", "Ort fehlt"]) await expect(page.getByText(message).first()).toBeVisible();
+  expect(await db.membershipApplication.count({ where: { clubId, email: "erika.probe@example.org" } })).toBe(0);
+  await page.getByLabel("Telefon", { exact: true }).fill("0664 1234567");
+  await page.getByLabel("Straße und Hausnummer", { exact: true }).fill("Dorfplatz 3");
+  await page.getByLabel("PLZ", { exact: true }).fill("4020");
+  await page.getByLabel("Ort", { exact: true }).fill("Grünbach");
   await page.getByLabel("Mitgliedschaft").selectOption({ label: "Jugend (€ 25,00 im Jahr)" });
   await page.getByLabel("IBAN").fill("AT48 3200 0000 1234 5864");
   await page.getByLabel("Ich erteile dieses SEPA-Lastschrift-Mandat").check();

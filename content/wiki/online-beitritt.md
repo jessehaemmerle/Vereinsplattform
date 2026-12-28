@@ -7,7 +7,7 @@ Mit der [Zusatzfunktion](/zusatzfunktionen) **Online-Beitritt** bekommt euer Ver
 
 ## Was Interessierte angeben
 
-Name, E-Mail, auf Wunsch Telefon, Geburtsdatum und Adresse, die gewünschte [Beitragskategorie](/beitragskategorien) und eine Nachricht an den Vorstand. Hat der Verein eine Gläubiger-ID hinterlegt, können sie gleich ein [SEPA-Mandat](/lastschrift) erteilen.
+Name, E-Mail, Telefon und die Adresse mit Straße, PLZ und Ort sind Pflicht. Auf Wunsch kommen das Geburtsdatum, die gewünschte [Beitragskategorie](/beitragskategorien) und eine Nachricht an den Vorstand dazu. Hat der Verein eine Gläubiger-ID hinterlegt, können sie gleich ein [SEPA-Mandat](/lastschrift) erteilen.
 
 Über dem Formular steht euer eigener Text, zum Beispiel wann ihr probt oder trainiert. Ihr tragt ihn unter **Einstellungen → Zusatzfunktionen** ein.
 
