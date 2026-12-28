@@ -10,7 +10,7 @@ import { ADMIN, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_STATE, enrollTotp } from "./h
 export default async function globalSetup(config: FullConfig) {
   if (process.env.MAILPIT_URL) return; // the docker onboarding run signs in itself
   const db = testDb();
-  const admin = await db.user.findUnique({ where: { email: ADMIN_EMAIL } });
+  const admin = await db.user.findFirst({ where: { email: ADMIN_EMAIL, isPlatformAdmin: true } });
   if (admin) {
     await db.passkey.deleteMany({ where: { userId: admin.id } });
     await db.user.update({ where: { id: admin.id }, data: { totpSecretEnc: null, totpEnabledAt: null, totpLastStep: null, recoveryHashes: [] } });

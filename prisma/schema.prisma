@@ -197,7 +197,10 @@ model Club {
 
 model User {
   id                 String    @id @default(cuid())
-  email              String    @unique
+  /// Unique within a club, not across the platform: the same person can hold a function in several clubs, each with
+  /// its own login at that club's address. Logins without a club (platform admins) are unique among themselves
+  /// (partial index in the migration; the schema language cannot express it).
+  email              String
   name               String
   passwordHash       String?
   role               Role      @default(MITGLIED)
@@ -225,7 +228,8 @@ model User {
   documents         Document[]
   activities        Activity[]
 
-  @@index([clubId])
+  @@unique([clubId, email])
+  @@index([email])
 }
 
 model Session {

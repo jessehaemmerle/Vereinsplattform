@@ -125,9 +125,8 @@ export async function inviteUser(_: FormState, formData: FormData): Promise<Form
     const parsed = z.object({ name: zf.text("Name", 100), email: zf.email(), role: z.enum(STAFF_ROLES) }).safeParse(formObject(formData));
     if (!parsed.success) return fromZod(parsed.error);
     const { name, email, role } = parsed.data;
-    const existing = await db.user.findUnique({ where: { email } });
-    if (existing && existing.clubId !== user.clubId)
-      return { error: "Diese E-Mail-Adresse gehört zu einem Zugang in einem anderen Verein.", fieldErrors: { email: "Bereits vergeben" } };
+    // within this club only: the same address may well have a login in another club
+    const existing = await db.user.findUnique({ where: { clubId_email: { clubId: user.clubId, email } } });
     if (existing && existing.role !== "MITGLIED")
       return { error: "Diese Person hat bereits einen Vorstandszugang.", fieldErrors: { email: "Bereits vorhanden" } };
     await assertUserCapacity(user.clubId);

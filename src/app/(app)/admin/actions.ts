@@ -70,8 +70,6 @@ export async function createClub(_: FormState, formData: FormData): Promise<Form
       .safeParse(formObject(formData));
     if (!parsed.success) return fromZod(parsed.error);
     const { name, adminName, adminEmail, license } = parsed.data;
-    if (await db.user.findUnique({ where: { email: adminEmail } }))
-      return { error: "Für diese E-Mail-Adresse gibt es schon einen Zugang.", fieldErrors: { adminEmail: "Bereits vergeben" } };
     const slug = parsed.data.slug ?? (await suggestSlug(name));
     if (await slugTaken(slug)) return { error: "Diese Subdomain ist bereits vergeben.", fieldErrors: { slug: "Bereits vergeben" } };
 

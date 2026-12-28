@@ -23,12 +23,7 @@ export function RoleTabs({ tabs, label }: { tabs: RoleTab[]; label: string }) {
 
   return (
     <div>
-      <div
-        role="tablist"
-        aria-label={label}
-        onKeyDown={onKey}
-        className="border-line bg-surface mx-auto flex w-fit max-w-full flex-wrap justify-center gap-1 rounded-2xl border p-1.5 sm:rounded-full"
-      >
+      <div role="tablist" aria-label={label} onKeyDown={onKey} className="border-line flex flex-wrap gap-x-1 border-b">
         {tabs.map((t, i) => (
           <button
             key={t.key}
@@ -39,8 +34,8 @@ export function RoleTabs({ tabs, label }: { tabs: RoleTab[]; label: string }) {
             aria-controls={`${id}-panel-${i}`}
             tabIndex={i === active ? 0 : -1}
             onClick={() => setActive(i)}
-            className={`h-10 rounded-full px-5 text-[15px] font-medium transition-colors ${
-              i === active ? "bg-paper text-ink shadow-sm ring-1 ring-black/5" : "text-muted hover:text-ink"
+            className={`-mb-px h-11 border-b-2 px-4 text-[15px] font-medium transition-colors ${
+              i === active ? "border-loden text-ink" : "text-muted hover:text-ink border-transparent"
             }`}
           >
             {t.label}
@@ -48,7 +43,7 @@ export function RoleTabs({ tabs, label }: { tabs: RoleTab[]; label: string }) {
         ))}
       </div>
       {tabs.map((t, i) => (
-        <div key={t.key} id={`${id}-panel-${i}`} role="tabpanel" aria-labelledby={`${id}-tab-${i}`} hidden={i !== active} className="mt-12">
+        <div key={t.key} id={`${id}-panel-${i}`} role="tabpanel" aria-labelledby={`${id}-tab-${i}`} hidden={i !== active} className="mt-10">
           {t.panel}
         </div>
       ))}
