@@ -40,6 +40,17 @@ export async function register() {
     setInterval(run, 6 * 3_600_000).unref();
   }
 
+  // Birthday greetings of clubs that switched them on: hourly, sent from the morning on, once per member and year.
+  if (process.env.BIRTHDAY_MAILS !== "off") {
+    const { sendBirthdayMails } = await import("@/lib/birthday-mails");
+    const run = () =>
+      sendBirthdayMails()
+        .then((n) => n && console.info(`[reminders] ${n} Geburtstagsgrüße versendet`))
+        .catch((e) => console.error("[reminders] Geburtstagsgrüße fehlgeschlagen", e));
+    setTimeout(run, 110_000).unref();
+    setInterval(run, 3_600_000).unref();
+  }
+
   // Day-before reminders for helper shifts: hourly, so a shift starting tomorrow evening is not reminded at dawn today.
   if (process.env.SHIFT_REMINDERS !== "off") {
     const { sendShiftReminders } = await import("@/lib/shifts");

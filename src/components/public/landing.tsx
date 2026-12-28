@@ -114,6 +114,7 @@ const INDEX: { title: string; items: [string, string | null][] }[] = [
       ["Gruppen und Abteilungen", "gruppen"],
       ["Online-Beitritt", "online-beitritt"],
       ["Jubiläen und Ehrungen", "jubilaeen-und-ehrungen"],
+      ["Geburtstagsgrüße per E-Mail", "vereinsdaten-und-zugaenge"],
       ["Inventar und Verleih", "inventar"],
     ],
   },

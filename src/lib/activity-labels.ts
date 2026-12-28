@@ -12,6 +12,7 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   fee_year_started: "hat ein neues Beitragsjahr begonnen",
   fee_year_reverted: "hat das Beitragsjahr zurückgesetzt",
   fee_year_reminded: "Erinnerung gesendet: das Beitragsjahr läuft noch",
+  birthday_mails_sent: "Geburtstagsgruß per E-Mail gesendet",
   fee_category_saved: "hat eine Beitragskategorie gespeichert",
   fee_category_deleted: "hat eine Beitragskategorie gelöscht",
   event_response: "hat auf einen Termin geantwortet",
