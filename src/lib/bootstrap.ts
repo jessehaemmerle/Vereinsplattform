@@ -16,7 +16,12 @@ export async function ensureDefaultAdmin() {
     return;
   }
   const name = process.env.DEFAULT_ADMIN_NAME?.trim() || "Plattform-Admin";
-  const existing = await db.user.findUnique({ where: { email } });
+  // Only a platform admin, or a login without a club. A club's login with the same address is somebody's account in
+  // that club (anyone can be invited there under any address) and must never be turned into a platform admin.
+  const existing = await db.user.findFirst({
+    where: { email, OR: [{ isPlatformAdmin: true }, { clubId: null }] },
+    orderBy: [{ isPlatformAdmin: "desc" }, { createdAt: "asc" }],
+  });
   if (existing) {
     // the password from .env is only a starting value; reapplying it on every start would undo changes made in the UI
     const reset = process.env.DEFAULT_ADMIN_RESET_PASSWORD === "true";

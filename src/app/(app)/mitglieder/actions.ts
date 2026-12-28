@@ -307,8 +307,8 @@ export async function inviteMember(formData: FormData) {
       return;
     }
     if (!account) {
-      const clash = await db.user.findUnique({ where: { email: member.email } });
-      if (clash && (clash.clubId !== user.clubId || clash.role !== "MITGLIED" || clash.passwordHash)) {
+      const clash = await db.user.findUnique({ where: { clubId_email: { clubId: user.clubId, email: member.email } } });
+      if (clash && (clash.role !== "MITGLIED" || clash.passwordHash)) {
         await flash("Für diese E-Mail-Adresse gibt es bereits einen Zugang. Die Person kann „Passwort vergessen“ verwenden.", "error");
         return;
       }

@@ -67,7 +67,7 @@ test("Abgelaufenes Einmal-Passwort wird abgelehnt", async ({ page, browser }) =>
   await page.getByLabel("Einmal-Passwort").check();
   await page.getByRole("button", { name: "Verein anlegen" }).click();
   const password = (await page.getByTestId("one-time-password").textContent())!.trim();
-  await db.user.update({ where: { email }, data: { oneTimePasswordExp: new Date(Date.now() - 60_000) } });
+  await db.user.updateMany({ where: { email }, data: { oneTimePasswordExp: new Date(Date.now() - 60_000) } });
 
   await page.reload();
   await expect(page.getByText("Einmal-Passwort abgelaufen")).toBeVisible();
