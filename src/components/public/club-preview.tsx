@@ -46,12 +46,48 @@ export function ClubPreview({ domain }: { domain: string }) {
 
   return (
     <div>
+      {/* name and colour first, like a form; the miniature below answers */}
+      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
+        <div className="min-w-0 flex-1">
+          <label htmlFor={nameId} className="mb-1.5 block text-sm font-medium">
+            Euer Verein
+          </label>
+          <input
+            id={nameId}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={40}
+            autoComplete="off"
+            className="border-line bg-surface focus:border-loden focus:ring-loden/20 h-10 w-full min-w-0 rounded-md border px-3 focus:ring-2 focus:outline-none"
+            placeholder="z. B. Sportunion Tal"
+          />
+        </div>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">Vereinsfarbe</legend>
+          <div className="flex h-10 items-center gap-2">
+            {COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                aria-label={c.label}
+                aria-pressed={color === c.value}
+                title={c.label}
+                onClick={() => setColor(c.value)}
+                className="aria-pressed:ring-ink flex size-8 items-center justify-center rounded-md ring-2 ring-transparent ring-offset-2 ring-offset-[var(--paper)]"
+                style={{ background: c.value }}
+              >
+                {color === c.value && <Check className="size-4 text-white" strokeWidth={3} />}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </div>
       <p className="sr-only" aria-live="polite">
         Vorschau: {shown} unter der Adresse {slug}.{domain}
       </p>
       <div
         aria-hidden
-        className="@container overflow-hidden rounded-2xl bg-white text-[#18211c] shadow-[0_50px_100px_-40px_rgba(15,27,70,0.45),0_20px_40px_-24px_rgba(15,27,70,0.25)] ring-1 ring-[#0c1326]/10"
+        className="border-line @container overflow-hidden rounded-lg border bg-white text-[#18211c] shadow-[0_30px_60px_-34px_rgb(24_33_28/0.55)]"
         style={{ "--c": color, "--c-dark": `color-mix(in srgb, ${color} 72%, #000)` } as React.CSSProperties}
       >
         <div className="flex items-center gap-[1.6cqw] border-b border-[#dbe1da] bg-[#f1f3f0] px-[2cqw] py-[1.4cqw]">
@@ -135,46 +171,6 @@ export function ClubPreview({ domain }: { domain: string }) {
             </div>
           </div>
         </div>
-      </div>
-
-      {/* the controls sit on the lower edge of the preview, like a toolbar */}
-      <div className="border-line bg-paper relative z-10 mx-auto -mt-7 flex w-fit max-w-full flex-col gap-4 rounded-2xl border px-5 py-4 shadow-[0_20px_40px_-20px_rgba(15,27,70,0.35)] sm:flex-row sm:items-center sm:gap-6 sm:rounded-full sm:px-6 sm:py-3">
-        <div className="flex items-center gap-3">
-          <label htmlFor={nameId} className="text-muted shrink-0 text-sm">
-            Euer Verein
-          </label>
-          <input
-            id={nameId}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={40}
-            autoComplete="off"
-            className="border-line bg-surface focus:border-loden h-10 w-full min-w-0 rounded-full border px-4 focus:outline-none sm:w-64"
-            placeholder="z. B. Sportunion Tal"
-          />
-        </div>
-        <fieldset className="flex items-center gap-3">
-          <legend className="sr-only">Vereinsfarbe</legend>
-          <span className="text-muted shrink-0 text-sm" aria-hidden>
-            Farbe
-          </span>
-          <div className="flex items-center gap-2">
-            {COLORS.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                aria-label={c.label}
-                aria-pressed={color === c.value}
-                title={c.label}
-                onClick={() => setColor(c.value)}
-                className="aria-pressed:ring-ink flex size-8 items-center justify-center rounded-full ring-2 ring-transparent ring-offset-2 ring-offset-[var(--paper)] transition-transform hover:scale-110"
-                style={{ background: c.value }}
-              >
-                {color === c.value && <Check className="size-4 text-white" strokeWidth={3} />}
-              </button>
-            ))}
-          </div>
-        </fieldset>
       </div>
     </div>
   );

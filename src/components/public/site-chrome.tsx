@@ -2,6 +2,8 @@ import Link from "next/link";
 import { platformName } from "@/lib/platform";
 import { getPlatformSettings } from "@/lib/legal";
 import { rootUrl, wikiUrl } from "@/lib/hosts";
+import { buttonClass } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
 
 /** Small round mark: concentric rings, the motif of the login pages. */
 export function Mark({ className = "size-7" }: { className?: string }) {
@@ -14,15 +16,26 @@ export function Mark({ className = "size-7" }: { className?: string }) {
   );
 }
 
+/** Concentric rings, large and faint: the background motif of the login pages, reused on dark bands. */
+export function Rings({ className = "" }: { className?: string }) {
+  return (
+    <svg aria-hidden className={className} viewBox="0 0 100 100">
+      {Array.from({ length: 8 }, (_, i) => (
+        <circle key={i} cx="50" cy="50" r={8 + i * 6} fill="none" stroke="currentColor" strokeWidth="1.2" />
+      ))}
+    </svg>
+  );
+}
+
 export function SiteHeader() {
   return (
-    <header className="border-line/60 bg-paper/80 sticky top-0 z-30 border-b backdrop-blur-md">
+    <header className="border-line bg-paper/90 sticky top-0 z-30 border-b backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
         <Link href={rootUrl("/")} className="text-loden flex items-center gap-2.5 font-semibold">
           <Mark />
-          <span className="text-ink text-[17px] tracking-tight">{platformName()}</span>
+          <span className="text-ink text-[17px] tracking-[-0.01em]">{platformName()}</span>
         </Link>
-        <nav aria-label="Seitennavigation" className="text-muted hidden items-center gap-7 text-[15px] md:flex">
+        <nav aria-label="Seitennavigation" className="text-muted hidden items-center gap-6 text-[15px] lg:flex">
           <a href={rootUrl("/#funktionen")} className="hover:text-ink">
             Funktionen
           </a>
@@ -40,13 +53,10 @@ export function SiteHeader() {
           </a>
         </nav>
         <div className="flex items-center gap-2">
-          <a href={rootUrl("/#anmelden")} className="text-ink hover:text-loden hidden px-3 text-[15px] sm:block">
+          <a href={rootUrl("/#anmelden")} className={cn(buttonClass("ghost"), "hidden sm:inline-flex")}>
             Anmelden
           </a>
-          <a
-            href={rootUrl("/#anfrage")}
-            className="bg-loden hover:bg-loden-strong inline-flex h-9 items-center rounded-full px-4 text-[15px] font-medium text-white shadow-sm"
-          >
+          <a href={rootUrl("/#anfrage")} className={buttonClass("primary")}>
             Zugang anfragen
           </a>
         </div>

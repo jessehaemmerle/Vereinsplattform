@@ -1,21 +1,30 @@
-import { ArrowRight, Bell, BookOpen, Check, DatabaseBackup, KeyRound, Lock, ScrollText, Server, ShieldCheck, Smartphone } from "lucide-react";
+import { BookOpen, Check, ChevronDown, DatabaseBackup, KeyRound, Lock, ScrollText, Server, ShieldCheck, Smartphone } from "lucide-react";
 import { db } from "@/lib/db";
+import { cn } from "@/lib/cn";
 import { baseDomain, wikiUrl } from "@/lib/hosts";
 import { formatEur } from "@/lib/format";
 import { formToken } from "@/lib/form-token";
 import { getPlatformSettings } from "@/lib/legal";
 import { MODULE_LABELS } from "@/lib/modules";
+import { buttonClass } from "@/components/ui/button";
 import { ClubFinderForm } from "@/app/club-finder";
 import { InquiryForm } from "./inquiry-form";
 import { ClubPreview } from "./club-preview";
 import { RoleTabs } from "./role-tabs";
-import { displayFont } from "./display-font";
-import { SiteFooter, SiteHeader } from "./site-chrome";
+import { Rings, SiteFooter, SiteHeader } from "./site-chrome";
 
-const DISPLAY = "font-[family-name:var(--font-display)]";
-const H2 = `${DISPLAY} text-[32px] leading-[1.1] font-bold tracking-[-0.025em] text-balance sm:text-[44px]`;
-const LEAD = "text-muted mt-4 text-lg leading-relaxed text-balance sm:text-xl";
+/*
+ * The public page wears the app's own clothes: its colours (loden, brass, paper), its typeface, and its shapes –
+ * panels with a title bar, lines between rows, square-ish buttons. The opening is split like the login page.
+ * What visitors see here is what they get after signing in.
+ */
+const H2 = "text-[28px] leading-[1.15] font-semibold tracking-[-0.02em] text-balance sm:text-[36px]";
+const LEAD = "text-muted mt-3 max-w-2xl text-lg leading-relaxed";
 const SECTION = "mx-auto max-w-6xl px-4 sm:px-8";
+const BIG = "h-12 px-6 text-base";
+const LINK = "text-loden underline-offset-4 hover:underline";
+/** lifts a figure off the page the way the guide's screenshots are lifted */
+const LIFT = "shadow-[0_18px_40px_-26px_rgb(24_33_28/0.45)]";
 
 /** What the platform takes off each function's hands. `shot` is a screenshot from the demo club. */
 const ROLES = [
@@ -25,10 +34,16 @@ const ROLES = [
     lead: "Die Kassa stimmt, ohne dass ihr Belege abtippt.",
     points: [
       ["Kassabuch", "Einnahmen und Ausgaben nach Kategorien. Der Endbestand wird zum Anfangsbestand des nächsten Jahres."],
-      ["Beiträge einziehen", "SEPA-Lastschrift als fertige Datei für eure Bank. Das Mandat erteilen die Mitglieder online."],
-      ["Kontoauszug einlesen", "Datei aus George oder ELBA hochladen, Zahlungen zu Beiträgen und Rechnungen werden erkannt."],
+      ["Beiträge buchen", "Mit dem Datum, an dem das Geld gekommen ist. Das Beitragsjahr schließt ihr ab, wenn alles gebucht ist, nicht der Kalender."],
+      [
+        "Beiträge einziehen",
+        "SEPA-Lastschrift als fertige Datei für eure Bank. Das Mandat erteilen die Mitglieder online, eine Rücklastschrift ist mit einem Klick gebucht.",
+      ],
+      [
+        "Kontoauszug einlesen",
+        "Datei aus George oder ELBA hochladen. Zahlungen zu Beiträgen und Rechnungen werden erkannt, Einzüge und Rücklastschriften auch.",
+      ],
       ["Rechnungen mit QR-Code", "Fortlaufende Nummern, euer Logo, und bei Verzug geht die Erinnerung von selbst hinaus."],
-      ["Budget", "Plan je Kategorie, laufend mit dem Kassabuch verglichen."],
     ],
     shot: { src: "/landing/budget.webp", alt: "Budget: Plan und Ist je Kategorie mit Abweichung", path: "/finanzen/budget" },
     overlay: { src: "/landing/rechnung.webp", alt: "Rechnung als PDF mit Zahlungsinformationen und QR-Code", height: 1347 },
@@ -42,7 +57,10 @@ const ROLES = [
       ["Mitglieder", "Suche, Status und Gruppen wie Jugend oder Register. Die Excel-Liste importiert ihr in einem Schritt."],
       ["Online-Beitritt", "Ein Formular für eure Website. Neue Mitglieder nehmt ihr mit einem Klick auf."],
       ["Generalversammlung", "Einladung mit Fristprüfung laut Statuten, Protokoll als PDF, Beschlüsse zum Nachschlagen."],
-      ["Rundschreiben", "Jede Person bekommt eine eigene E-Mail, auf Wunsch nur eine Gruppe."],
+      [
+        "Rundschreiben",
+        "Jede Person bekommt eine eigene E-Mail. Das Versandprotokoll zeigt, bei wem es nicht geklappt hat, und nur dorthin geht der zweite Versuch.",
+      ],
       ["Inventar", "Wer hat welches Instrument, welche Dress, welchen Schlüssel."],
     ],
     shot: { src: "/landing/mitglieder.webp", alt: "Mitgliederliste mit Status, Funktion und Beitragsstand", path: "/mitglieder" },
@@ -54,10 +72,16 @@ const ROLES = [
     lead: "Der Überblick, bevor jemand fragt.",
     points: [
       ["Übersicht", "Kassastand, offene Beiträge und was als Nächstes ansteht, auf einer Seite."],
-      ["Termine", "Mitglieder sagen am Handy zu oder ab. Danach erfasst ihr die Anwesenheit und wertet sie übers Jahr aus."],
+      [
+        "Termine",
+        "Mitglieder sagen am Handy zu oder ab und haben die Termine über ihren eigenen Kalender-Link am Handy. Die Anwesenheit wertet ihr übers Jahr aus.",
+      ],
       ["Dienstpläne fürs Fest", "Ausschank, Kassa, Abbau: Mitglieder tragen sich selbst ein und werden am Vortag erinnert."],
       ["Jubiläen und Ehrungen", "Runde Geburtstage und 25 Jahre Mitgliedschaft übersieht niemand mehr."],
-      ["Zugänge", "Rollen für den Vorstand, Zwei-Faktor-Anmeldung auf Wunsch verpflichtend."],
+      [
+        "Zugänge",
+        "Rollen für den Vorstand, Zwei-Faktor-Anmeldung auf Wunsch verpflichtend. Vereins-Admins sind gleichgestellt, niemand kann den anderen aussperren.",
+      ],
     ],
     shot: { src: "/landing/termine.webp", alt: "Termine mit Zusagen und besetzten Helferdiensten", path: "/events" },
     help: ["uebersicht", "Anleitungen für den Vorsitz"],
@@ -85,6 +109,7 @@ const INDEX: { title: string; items: [string, string | null][] }[] = [
     items: [
       ["Mitgliederliste und Suche", "mitglieder-verwalten"],
       ["Import aus Excel, Export", "mitglieder-importieren"],
+      ["Beiträge und Beitragsjahr", "beitraege"],
       ["Beitragskategorien", "beitragskategorien"],
       ["Gruppen und Abteilungen", "gruppen"],
       ["Online-Beitritt", "online-beitritt"],
@@ -96,7 +121,7 @@ const INDEX: { title: string; items: [string, string | null][] }[] = [
     title: "Finanzen",
     items: [
       ["Kassabuch", "kassabuch"],
-      ["SEPA-Lastschrift", "lastschrift"],
+      ["SEPA-Lastschrift und Rücklastschrift", "lastschrift"],
       ["Kontoauszug-Import", "kontoauszug-import"],
       ["Budget", "budget"],
       ["Jahresabschluss als PDF", "berichte-und-jahresabschluss"],
@@ -116,7 +141,7 @@ const INDEX: { title: string; items: [string, string | null][] }[] = [
   {
     title: "Termine",
     items: [
-      ["Kalender-Abo fürs Handy", "termine-und-kalender"],
+      ["Persönlicher Kalender-Link fürs Handy", "termine-und-kalender"],
       ["Zu- und Absagen", "zu-und-absagen"],
       ["Anwesenheit und Statistik", "zu-und-absagen"],
       ["Helfer- und Dienstpläne", "dienstplaene"],
@@ -129,6 +154,7 @@ const INDEX: { title: string; items: [string, string | null][] }[] = [
       ["Generalversammlung und Protokoll", "versammlungen"],
       ["Beschlusssammlung", "versammlungen"],
       ["Rundschreiben mit Vorlagen", "rundschreiben-und-vorlagen"],
+      ["Versandprotokoll je Empfänger", "rundschreiben-und-vorlagen"],
       ["Dokumente für Mitglieder", "dokumente"],
       ["Vorstandsnotizen", "notizen"],
     ],
@@ -193,14 +219,14 @@ const FAQ: [string, string][] = [
 
 function Screenshot({ src, alt, url, className = "" }: { src: string; alt: string; url: string; className?: string }) {
   return (
-    <figure className={`overflow-hidden rounded-xl bg-white shadow-[0_30px_60px_-30px_rgba(15,27,70,0.45)] ring-1 ring-[#0c1326]/10 ${className}`}>
-      <div className="flex items-center gap-2 border-b border-[#e2e7f1] bg-[#f5f7fc] px-3 py-2">
+    <figure className={cn("border-line bg-surface overflow-hidden rounded-lg border", LIFT, className)}>
+      <div className="border-line bg-paper flex items-center gap-2 border-b px-3 py-2">
         <span className="flex gap-1.5" aria-hidden>
-          <i className="size-2.5 rounded-full bg-[#d5dbe8]" />
-          <i className="size-2.5 rounded-full bg-[#d5dbe8]" />
-          <i className="size-2.5 rounded-full bg-[#d5dbe8]" />
+          <i className="bg-line size-2.5 rounded-full" />
+          <i className="bg-line size-2.5 rounded-full" />
+          <i className="bg-line size-2.5 rounded-full" />
         </span>
-        <span className="truncate rounded bg-white px-2 py-0.5 text-[12px] text-[#55607a]">{url}</span>
+        <span className="bg-surface text-muted truncate rounded px-2 py-0.5 text-[12px]">{url}</span>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP, served as static file */}
       <img src={src} alt={alt} width={1600} height={1000} loading="lazy" className="h-auto w-full" />
@@ -208,22 +234,26 @@ function Screenshot({ src, alt, url, className = "" }: { src: string; alt: strin
   );
 }
 
-/** One tile of the feature grid: a short claim and a small piece of the real interface. */
-function Tile({ title, text, className = "", children }: { title: string; text: string; className?: string; children: React.ReactNode }) {
+/** One tile of the feature grid, built like a panel of the app: title bar, a short claim, a small piece of the interface. */
+function Tile({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
   return (
-    <div className={`border-line bg-surface flex flex-col overflow-hidden rounded-3xl border ${className}`}>
-      <div className="p-7 pb-0">
-        <h3 className={`${DISPLAY} text-xl font-bold tracking-tight`}>{title}</h3>
-        <p className="text-muted mt-2 leading-relaxed">{text}</p>
+    <section className="border-line bg-paper flex flex-col rounded-lg border">
+      <header className="border-line border-b px-5 py-3">
+        <h3 className="font-semibold">{title}</h3>
+      </header>
+      <div className="flex flex-1 flex-col p-5">
+        <p className="text-muted leading-relaxed">{text}</p>
+        <div className="mt-5 flex flex-1 items-end" aria-hidden>
+          {children}
+        </div>
       </div>
-      <div className="mt-6 flex flex-1 items-end px-7 pb-7" aria-hidden>
-        {children}
-      </div>
-    </div>
+    </section>
   );
 }
 
-const card = "border-line bg-paper w-full rounded-2xl border p-4 text-sm shadow-[0_12px_30px_-18px_rgba(15,27,70,0.35)]";
+const card = "border-line bg-surface w-full rounded-md border p-4 text-sm";
+const miniButton = "bg-loden dark:text-paper rounded-md px-3 py-1.5 text-xs font-medium text-white";
+const badge = "inline-flex items-center rounded px-2 py-0.5 text-xs font-medium";
 
 export async function Landing({ notFound, planId }: { notFound?: boolean; planId?: string }) {
   const [plans, settings] = await Promise.all([
@@ -233,66 +263,45 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
   const domain = baseDomain().replace(/:\d+$/, "");
 
   return (
-    <div className={`site bg-paper text-ink ${displayFont.variable}`}>
+    <div className="bg-paper text-ink">
       <SiteHeader />
       <main>
-        {/* Hero */}
-        <section className="relative overflow-hidden">
-          {/* soft light from above and a faint grid that fades out: depth without an image */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 [background:radial-gradient(60%_55%_at_50%_0%,color-mix(in_srgb,var(--loden)_16%,transparent),transparent_70%)]"
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,var(--line)_1px,transparent_1px),linear-gradient(to_bottom,var(--line)_1px,transparent_1px)] [mask-image:radial-gradient(70%_60%_at_50%_0%,black,transparent)] [background-size:56px_56px] opacity-60"
-          />
-          <div className={`${SECTION} relative pt-14 pb-20 text-center sm:pt-20 lg:pb-28`}>
-            <a
-              href="#neu"
-              className="border-line bg-paper/80 text-muted hover:text-ink inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm shadow-sm backdrop-blur"
-            >
-              <span className="bg-loden rounded-full px-2 py-0.5 text-xs font-semibold text-white">Neu</span>
-              Lastschrift, Dienstpläne und Handy-App
-              <ArrowRight className="size-3.5" aria-hidden />
-            </a>
-            <h1
-              className={`${DISPLAY} mx-auto mt-6 max-w-4xl text-[40px] leading-[1.05] font-extrabold tracking-[-0.04em] text-balance sm:text-[58px] lg:text-[68px]`}
-            >
-              Die Vereinsverwaltung, die am Abend fertig wird.
-            </h1>
-            <p className={`${LEAD} mx-auto max-w-2xl`}>
-              Mitglieder, Beiträge, Kassabuch, Rechnungen und Termine an einem Ort. Unter eurer eigenen Adresse, in den Farben eures Vereins und am Handy als
-              App.
-            </p>
-            <div className="mt-9 flex flex-wrap justify-center gap-3">
-              <a
-                href="#anfrage"
-                className="bg-loden hover:bg-loden-strong inline-flex h-12 items-center gap-2 rounded-full px-7 font-semibold text-white shadow-[0_10px_24px_-10px_var(--loden)]"
-              >
-                Zugang anfragen <ArrowRight className="size-4" aria-hidden />
-              </a>
-              <a href="#funktionen" className="border-line bg-paper hover:border-loden inline-flex h-12 items-center rounded-full border px-7 font-medium">
-                Funktionen ansehen
-              </a>
-            </div>
-            <p className="text-muted mt-5 text-sm">Für alle, die Vereinsarbeit ehrenamtlich neben dem Beruf machen.</p>
-
-            <div className="relative mx-auto mt-12 max-w-4xl text-left sm:mt-14">
-              <div
-                aria-hidden
-                className="absolute inset-x-6 -top-8 -bottom-4 rounded-[3rem] bg-[linear-gradient(100deg,#5b7cff_0%,#7ad3ff_50%,#8b7bff_100%)] opacity-35 blur-3xl"
-              />
-              <div className="relative">
-                <ClubPreview domain={domain} />
+        {/* Opening, split like the login page: the dark panel says what it is, the light one lets visitors try it */}
+        <section className="border-line border-b lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div className="bg-rail text-rail-ink relative overflow-hidden">
+            <Rings className="text-rail-ink/[0.07] absolute -right-28 -bottom-32 size-[480px]" />
+            <div className="relative mx-auto flex h-full w-full max-w-6xl flex-col justify-center px-4 py-14 sm:px-8 sm:py-20 lg:mr-0 lg:max-w-[30rem] lg:py-24 lg:pr-10">
+              <h1 className="text-[36px] leading-[1.06] font-semibold tracking-[-0.03em] text-balance text-white sm:text-[50px] lg:text-[34px] xl:text-[38px]">
+                Die Vereinsverwaltung, die am Abend fertig wird.
+              </h1>
+              <p className="text-rail-ink/80 mt-5 max-w-lg text-lg leading-relaxed">
+                Mitglieder, Beiträge, Kassabuch, Rechnungen und Termine an einem Ort. Unter eurer eigenen Adresse, in den Farben eures Vereins und am Handy als
+                App.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <a href="#anfrage" className={cn(buttonClass("primary"), BIG, "bg-white text-[#1f3f2f] hover:bg-[#e3ece5] dark:text-[#1f3f2f]")}>
+                  Zugang anfragen
+                </a>
+                <a
+                  href="#funktionen"
+                  className="inline-flex h-12 items-center rounded-md border border-white/30 px-6 font-medium text-white transition-colors hover:bg-white/10"
+                >
+                  Funktionen ansehen
+                </a>
               </div>
+              <p className="text-rail-ink/60 mt-6 text-sm">Für alle, die Vereinsarbeit ehrenamtlich neben dem Beruf machen.</p>
+            </div>
+          </div>
+          <div className="flex items-center">
+            <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-8 lg:ml-0 lg:max-w-[42rem] lg:py-16 lg:pl-12">
+              <ClubPreview domain={domain} />
             </div>
           </div>
         </section>
 
         {/* Facts */}
-        <section className="border-line border-y">
-          <ul className={`${SECTION} text-muted flex flex-wrap justify-center gap-x-10 gap-y-3 py-6 text-sm`}>
+        <section className="bg-surface border-line border-b">
+          <ul className={`${SECTION} text-muted flex flex-wrap gap-x-10 gap-y-3 py-5 text-sm`}>
             {(
               [
                 [Server, "Server in der EU"],
@@ -310,42 +319,37 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
         </section>
 
         {/* By function in the club */}
-        <section id="funktionen" className={`${SECTION} scroll-mt-16 py-20 lg:py-28`}>
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className={H2}>Für jede Aufgabe im Vorstand.</h2>
-            <p className={LEAD}>Wählt eure Funktion und seht, was euch die Plattform abnimmt.</p>
-          </div>
-          <div className="mt-10">
+        <section id="funktionen" className={`${SECTION} scroll-mt-16 py-16 lg:py-24`}>
+          <h2 className={H2}>Für jede Aufgabe im Vorstand.</h2>
+          <p className={LEAD}>Wählt eure Funktion und seht, was euch die Plattform abnimmt.</p>
+          <div className="mt-8">
             <RoleTabs
               label="Funktion im Verein"
               tabs={ROLES.map((r) => ({
                 key: r.key,
                 label: r.label,
                 panel: (
-                  <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+                  <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
                     <div>
-                      <p className={`${DISPLAY} text-2xl leading-snug font-bold tracking-tight sm:text-[28px]`}>{r.lead}</p>
-                      <dl className="mt-7 space-y-5">
+                      <p className="text-[22px] leading-snug font-semibold tracking-[-0.01em]">{r.lead}</p>
+                      <dl className="divide-line border-line mt-6 divide-y border-y">
                         {r.points.map(([title, text]) => (
-                          <div key={title} className="flex gap-3.5">
-                            <span className="bg-loden-soft text-loden mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full">
-                              <Check className="size-3.5" strokeWidth={3} aria-hidden />
-                            </span>
-                            <div>
-                              <dt className="font-semibold">{title}</dt>
-                              <dd className="text-muted leading-relaxed">{text}</dd>
-                            </div>
+                          <div key={title} className="py-3.5">
+                            <dt className="font-medium">{title}</dt>
+                            <dd className="text-muted mt-0.5 leading-relaxed">{text}</dd>
                           </div>
                         ))}
                       </dl>
-                      <a href={wikiUrl(`/${r.help[0]}`)} className="text-loden mt-7 inline-flex items-center gap-1.5 font-medium hover:underline">
-                        {r.help[1]} <ArrowRight className="size-4" aria-hidden />
+                      <a href={wikiUrl(`/${r.help[0]}`)} className={`${LINK} mt-6 inline-block font-medium`}>
+                        {r.help[1]}
                       </a>
                     </div>
-                    <div className="bg-loden-soft relative rounded-3xl p-5 sm:p-8">
+                    <div className="relative">
                       <Screenshot src={r.shot.src} alt={r.shot.alt} url={`musikverein-gruenbach.${domain}${r.shot.path}`} />
                       {"overlay" in r && (
-                        <figure className="absolute -right-2 -bottom-6 hidden w-[36%] overflow-hidden rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(15,27,70,0.6)] ring-1 ring-[#0c1326]/10 sm:block lg:-right-6">
+                        <figure
+                          className={cn("border-line absolute -right-3 -bottom-8 hidden w-[34%] overflow-hidden rounded-md border bg-white sm:block", LIFT)}
+                        >
                           {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP, served as static file */}
                           <img src={r.overlay.src} alt={r.overlay.alt} width={1600} height={r.overlay.height} loading="lazy" className="h-auto w-full" />
                         </figure>
@@ -358,45 +362,40 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
           </div>
         </section>
 
-        {/* What is new: feature grid with pieces of the interface */}
+        {/* The everyday chores, each with a small piece of the interface */}
         <section id="neu" className="bg-surface border-line scroll-mt-16 border-y">
-          <div className={`${SECTION} py-20 lg:py-28`}>
-            <div className="mx-auto max-w-3xl text-center">
-              <h2 className={H2}>Weniger Zettel, weniger Nachtelefonieren.</h2>
-              <p className={LEAD}>Was im Vereinsalltag am meisten Zeit kostet, erledigt sich hier fast von selbst.</p>
-            </div>
-            <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className={`${SECTION} py-16 lg:py-24`}>
+            <h2 className={H2}>Weniger Zettel, weniger Nachtelefonieren.</h2>
+            <p className={LEAD}>Was im Vereinsalltag am meisten Zeit kostet, erledigt sich hier fast von selbst.</p>
+            <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               <Tile
-                className="bg-paper lg:col-span-2"
                 title="Beiträge einziehen statt nachlaufen"
                 text="Mitglieder erteilen das SEPA-Mandat online. Ihr erstellt die Lastschrift-Datei für eure Bank mit einem Klick."
               >
                 <div className={card}>
                   {(
                     [
-                      ["Anna Gruber", "€ 40,00", "Mandat aktiv"],
-                      ["Thomas Berger", "€ 40,00", "Mandat aktiv"],
-                      ["Sophie Bauer", "€ 25,00", "Mandat aktiv"],
+                      ["Anna Gruber", "€ 40,00"],
+                      ["Thomas Berger", "€ 40,00"],
+                      ["Sophie Bauer", "€ 25,00"],
                     ] as const
-                  ).map(([name, amount, state]) => (
-                    <div key={name} className="border-line flex items-center justify-between gap-3 border-b py-2 last:border-0">
+                  ).map(([name, amount]) => (
+                    <div key={name} className="border-line flex items-center justify-between gap-3 border-b py-2 first:pt-0">
                       <span className="font-medium">{name}</span>
-                      <span className="text-muted ml-auto hidden sm:block">{state}</span>
-                      <span className="w-16 text-right font-medium">{amount}</span>
+                      <span>{amount}</span>
                     </div>
                   ))}
                   <div className="mt-3 flex items-center justify-between gap-3">
-                    <span className="text-muted">3 Einzüge, € 105,00</span>
-                    <span className="bg-loden rounded-full px-3 py-1.5 text-xs font-semibold text-white">Datei für die Bank erstellen</span>
+                    <span className="text-muted">3 Einzüge</span>
+                    <span className={miniButton}>Datei für die Bank</span>
                   </div>
                 </div>
               </Tile>
               <Tile
-                className="bg-paper"
                 title="Kontoauszug einlesen"
-                text="Datei aus dem Online-Banking hochladen. Zahlungen werden den Beiträgen und Rechnungen zugeordnet."
+                text="Datei aus dem Online-Banking hochladen. Zahlungen werden den Beiträgen und Rechnungen zugeordnet, Einzüge nicht doppelt gebucht."
               >
-                <div className={`${card} space-y-2`}>
+                <div className={`${card} space-y-2.5`}>
                   {(
                     [
                       ["Beitrag Lukas Moser", "+ € 25,00"],
@@ -404,21 +403,42 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
                     ] as const
                   ).map(([what, amount]) => (
                     <div key={what} className="flex items-center gap-2">
-                      <span className="bg-ok-soft text-ok flex size-5 shrink-0 items-center justify-center rounded-full">
-                        <Check className="size-3" strokeWidth={3} />
-                      </span>
+                      <Check className="text-ok size-4 shrink-0" strokeWidth={3} />
                       <span className="truncate">{what}</span>
                       <span className="text-ok ml-auto font-medium whitespace-nowrap">{amount}</span>
                     </div>
                   ))}
-                  <p className="text-muted pt-1 text-xs">2 Zahlungen erkannt</p>
+                  <div className="text-muted flex items-center gap-2">
+                    <span className="w-4 shrink-0 text-center">–</span>
+                    <span className="truncate">Einzug Lastschrift</span>
+                    <span className={`${badge} bg-line/60 text-ink ml-auto whitespace-nowrap`}>schon gebucht</span>
+                  </div>
                 </div>
               </Tile>
               <Tile
-                className="bg-paper"
-                title="Dienstpläne fürs Fest"
-                text="Ausschank, Kassa, Abbau: Mitglieder tragen sich selbst ein und werden am Vortag erinnert."
+                title="Rundschreiben mit Versandprotokoll"
+                text="Ihr seht für jede Person, ob die E-Mail hinausgegangen ist, und sendet nur an die erneut, bei denen es nicht geklappt hat."
               >
+                <div className={card}>
+                  {(
+                    [
+                      ["Anna Gruber", "Gesendet", "bg-ok-soft text-ok"],
+                      ["Kurt Wimmer", "Fehlgeschlagen", "bg-danger-soft text-danger"],
+                      ["Lena Hofer", "Gesendet", "bg-ok-soft text-ok"],
+                    ] as const
+                  ).map(([name, state, tone]) => (
+                    <div key={name} className="border-line flex items-center justify-between gap-3 border-b py-2 first:pt-0">
+                      <span className="font-medium">{name}</span>
+                      <span className={`${badge} ${tone}`}>{state}</span>
+                    </div>
+                  ))}
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <span className="text-muted">2 von 3 gesendet</span>
+                    <span className={miniButton}>Erneut senden</span>
+                  </div>
+                </div>
+              </Tile>
+              <Tile title="Dienstpläne fürs Fest" text="Ausschank, Kassa, Abbau: Mitglieder tragen sich selbst ein und werden am Vortag erinnert.">
                 <div className={`${card} space-y-3`}>
                   {(
                     [
@@ -430,7 +450,7 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
                     <div key={name}>
                       <div className="flex justify-between">
                         <span className="font-medium">{name}</span>
-                        <span className="text-muted">
+                        <span className="text-muted tabular">
                           {filled} von {slots}
                         </span>
                       </div>
@@ -441,38 +461,33 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
                   ))}
                 </div>
               </Tile>
-              <Tile className="bg-paper" title="Zu- und Absagen" text="Mitglieder antworten am Handy. Ihr seht, wer kommt, und erfasst danach die Anwesenheit.">
+              <Tile title="Zu- und Absagen" text="Mitglieder antworten am Handy. Ihr seht, wer kommt, und erfasst danach die Anwesenheit.">
                 <div className={card}>
                   <p className="font-medium">Gesamtprobe, Fr. 20:00</p>
-                  <div className="mt-3 flex flex-wrap gap-2 text-xs font-medium">
-                    <span className="bg-ok-soft text-ok rounded-full px-3 py-1.5">Ich komme · 18</span>
-                    <span className="bg-surface text-muted rounded-full px-3 py-1.5">Vielleicht · 3</span>
-                    <span className="bg-danger-soft text-danger rounded-full px-3 py-1.5">Absage · 2</span>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <span className={`${badge} bg-ok-soft text-ok`}>Ich komme · 18</span>
+                    <span className={`${badge} bg-line/60 text-ink`}>Vielleicht · 3</span>
+                    <span className={`${badge} bg-danger-soft text-danger`}>Absage · 2</span>
                   </div>
                 </div>
               </Tile>
-              <Tile className="bg-paper" title="Online-Beitritt" text="Ein Formular für eure Website. Neue Mitglieder nehmt ihr mit einem Klick auf.">
+              <Tile title="Online-Beitritt" text="Ein Formular für eure Website. Neue Mitglieder nehmt ihr mit einem Klick auf.">
                 <div className={card}>
-                  <div className="flex items-center gap-3">
-                    <span className="bg-loden-soft text-loden flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold">PN</span>
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">Paul Neumann</p>
-                      <p className="text-muted truncate text-xs">„Ich spiele seit drei Jahren Posaune.“</p>
-                    </div>
-                  </div>
-                  <span className="bg-loden mt-3 inline-block rounded-full px-3 py-1.5 text-xs font-semibold text-white">Als Mitglied aufnehmen</span>
+                  <p className="font-medium">Paul Neumann</p>
+                  <p className="text-muted mt-0.5">„Ich spiele seit drei Jahren Posaune.“</p>
+                  <span className={`${miniButton} mt-3 inline-block`}>Als Mitglied aufnehmen</span>
                 </div>
               </Tile>
             </div>
           </div>
         </section>
 
-        {/* Members: the app */}
-        <section className={`${SECTION} py-20 lg:py-28`}>
-          <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,var(--loden-soft),color-mix(in_srgb,var(--loden)_14%,var(--paper)))] px-6 py-14 sm:px-12 lg:px-16 lg:py-20">
-            <div className="grid grid-cols-1 items-center gap-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-              <div className="relative mx-auto w-full max-w-[280px]">
-                <figure className="overflow-hidden rounded-[2.4rem] border-[10px] border-[#0c1326] bg-white shadow-[0_40px_80px_-36px_rgba(15,27,70,0.7)]">
+        {/* Members: the app. A block in the main colour, like the cash balance on the app's overview. */}
+        <section className={`${SECTION} py-16 lg:py-24`}>
+          <div className="bg-loden dark:text-paper overflow-hidden rounded-lg px-6 py-12 text-white sm:px-12 lg:px-16 lg:py-16">
+            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+              <div className="relative mx-auto w-full max-w-[270px]">
+                <figure className="overflow-hidden rounded-[2.2rem] border-[9px] border-[#18211c] bg-white shadow-[0_36px_70px_-34px_rgb(0_0_0/0.75)]">
                   {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP, served as static file */}
                   <img
                     src="/landing/app-mitglied.webp"
@@ -484,12 +499,10 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
                   />
                 </figure>
                 <div
-                  className="bg-paper/95 border-line absolute top-14 -right-3 flex w-[240px] gap-3 rounded-2xl border p-3 text-sm shadow-[0_18px_40px_-18px_rgba(15,27,70,0.55)] backdrop-blur sm:-right-28"
+                  className="border-line bg-surface text-ink absolute top-14 -right-3 flex w-[236px] gap-3 rounded-md border p-3 text-sm shadow-[0_18px_40px_-18px_rgb(0_0_0/0.6)] sm:-right-24"
                   aria-hidden
                 >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#7a1f2b] text-white">
-                    <Bell className="size-4" />
-                  </span>
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#7a1f2b] text-[11px] font-bold text-white">MG</span>
                   <span>
                     <span className="block font-semibold">Neuer Termin: Gesamtprobe</span>
                     <span className="text-muted block">Fr., 20:00, Probelokal. Bitte zu- oder absagen.</span>
@@ -498,22 +511,21 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
               </div>
               <div>
                 <h2 className={H2}>Der Verein in der Hosentasche.</h2>
-                <p className={LEAD}>
+                <p className="mt-3 max-w-xl text-lg leading-relaxed opacity-85">
                   Mitglieder holen sich den eigenen Bereich als App aufs Handy. Einen App Store braucht es dafür nicht: Seite öffnen, zum Startbildschirm
                   hinzufügen, fertig.
                 </p>
-                <ul className="mt-7 space-y-3.5">
+                <ul className="mt-7 divide-y divide-white/20 border-y border-white/20 dark:divide-black/15 dark:border-black/15">
                   {[
                     "Zu Terminen zu- oder absagen",
                     "Für Helferdienste beim Fest eintragen",
                     "Beitragsstand sehen und das Lastschrift-Mandat erteilen",
                     "Benachrichtigung bei neuen Terminen und Rundschreiben",
+                    "Termine über den eigenen Kalender-Link im Handy-Kalender",
                     "Freigegebene Dokumente und ausgeliehenes Inventar",
                   ].map((t) => (
-                    <li key={t} className="flex items-start gap-3.5">
-                      <span className="bg-paper text-loden mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full">
-                        <Check className="size-3.5" strokeWidth={3} aria-hidden />
-                      </span>
+                    <li key={t} className="flex items-start gap-3 py-2.5">
+                      <Check className="mt-1 size-4 shrink-0 opacity-80" strokeWidth={3} aria-hidden />
                       {t}
                     </li>
                   ))}
@@ -523,19 +535,17 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
           </div>
         </section>
 
-        {/* Everything, as an index */}
-        <section className={`${SECTION} pb-20 lg:pb-28`}>
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className={H2}>Alles dabei, nichts zum Dazukaufen.</h2>
-            <p className={LEAD}>Jeder Punkt führt zur bebilderten Anleitung.</p>
-          </div>
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Everything, as an index – set like the index of the guide it links to */}
+        <section className={`${SECTION} pb-16 lg:pb-24`}>
+          <h2 className={H2}>Alles dabei, nichts zum Dazukaufen.</h2>
+          <p className={LEAD}>Jeder Punkt führt zur bebilderten Anleitung.</p>
+          <div className="mt-10 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {INDEX.map((group) => (
-              <div key={group.title} className="border-line rounded-3xl border p-7">
-                <h3 className={`${DISPLAY} text-lg font-bold tracking-tight`}>{group.title}</h3>
-                <ul className="text-muted mt-4 space-y-2">
+              <div key={group.title}>
+                <h3 className="border-loden border-b-2 pb-2 text-lg font-semibold">{group.title}</h3>
+                <ul className="divide-line divide-y">
                   {group.items.map(([label, slug]) => (
-                    <li key={label}>
+                    <li key={label} className="py-2.5">
                       {slug ? (
                         <a href={wikiUrl(`/${slug}`)} className="hover:text-loden">
                           {label}
@@ -552,21 +562,18 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
         </section>
 
         {/* Security */}
-        <section id="sicherheit" className={`${SECTION} scroll-mt-16 pb-20 lg:pb-28`}>
-          <div className="bg-rail text-rail-ink relative overflow-hidden rounded-[2rem] px-6 py-14 sm:px-12 lg:px-16 lg:py-20">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -top-40 right-0 size-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(91,124,255,0.35),transparent)]"
-            />
+        <section id="sicherheit" className={`${SECTION} scroll-mt-16 pb-16 lg:pb-24`}>
+          <div className="bg-rail text-rail-ink relative overflow-hidden rounded-lg px-6 py-12 sm:px-12 lg:px-16 lg:py-16">
+            <Rings className="text-rail-ink/[0.06] absolute -top-40 -right-32 size-[520px]" />
             <h2 className={`${H2} relative max-w-3xl text-white`}>Mitgliederdaten gehören nicht in eine Excel-Datei im E-Mail-Postfach.</h2>
-            <div className="relative mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="relative mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {SECURITY.map((s) => (
-                <div key={s.title}>
-                  <span className="flex size-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
-                    <s.icon className="size-5 text-[#9fb4ff]" aria-hidden />
-                  </span>
-                  <h3 className="mt-4 font-semibold text-white">{s.title}</h3>
-                  <p className="text-rail-ink/75 mt-1.5 leading-relaxed">{s.text}</p>
+                <div key={s.title} className="border-t border-white/15 pt-5">
+                  <h3 className="flex items-center gap-2.5 font-semibold text-white">
+                    <s.icon className="size-5 shrink-0 text-[#dcb35a]" aria-hidden />
+                    {s.title}
+                  </h3>
+                  <p className="text-rail-ink/75 mt-2 leading-relaxed">{s.text}</p>
                 </div>
               ))}
             </div>
@@ -574,17 +581,13 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
         </section>
 
         {/* Getting started: a real sequence */}
-        <section className={`${SECTION} pb-20 lg:pb-28`}>
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className={H2}>In drei Schritten startklar.</h2>
-          </div>
-          <ol className="mt-12 grid gap-5 md:grid-cols-3">
+        <section className={`${SECTION} pb-16 lg:pb-24`}>
+          <h2 className={H2}>In drei Schritten startklar.</h2>
+          <ol className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-3">
             {STEPS.map((step, i) => (
-              <li key={step.title} className="bg-surface border-line rounded-3xl border p-7">
-                <span className={`${DISPLAY} bg-loden flex size-10 items-center justify-center rounded-full font-bold text-white`} aria-hidden>
-                  {i + 1}
-                </span>
-                <h3 className={`${DISPLAY} mt-5 text-xl font-bold tracking-tight`}>{step.title}</h3>
+              <li key={step.title} className="border-loden border-t-2 pt-5">
+                <span className="text-loden tabular text-sm font-semibold">Schritt {i + 1}</span>
+                <h3 className="mt-1 text-xl font-semibold tracking-[-0.01em]">{step.title}</h3>
                 <p className="text-muted mt-2 leading-relaxed">{step.text}</p>
               </li>
             ))}
@@ -593,57 +596,56 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
 
         {/* Pricing */}
         <section id="preise" className="bg-surface border-line scroll-mt-16 border-y">
-          <div className={`${SECTION} py-20 lg:py-28`}>
-            <div className="mx-auto max-w-3xl text-center">
-              <h2 className={H2}>Ein Preis pro Verein.</h2>
-              <p className={LEAD}>Im Jahr, unabhängig davon, wie viele aus dem Vorstand mitarbeiten. Alle Preise inklusive Umsatzsteuer.</p>
-            </div>
+          <div className={`${SECTION} py-16 lg:py-24`}>
+            <h2 className={H2}>Ein Preis pro Verein.</h2>
+            <p className={LEAD}>Im Jahr, unabhängig davon, wie viele aus dem Vorstand mitarbeiten. Alle Preise inklusive Umsatzsteuer.</p>
             {plans.length === 0 ? (
-              <p className="mt-10 text-center text-lg">Die Preise richten sich nach der Größe eures Vereins. Fragt uns einfach an.</p>
+              <p className="mt-8 text-lg">Die Preise richten sich nach der Größe eures Vereins. Fragt uns einfach an.</p>
             ) : (
-              <div className="mt-12 grid items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-10 grid items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {plans.map((p) => {
                   const hi = p.highlighted;
                   return (
-                    <div
-                      key={p.id}
-                      className={`bg-paper relative flex flex-col rounded-3xl p-8 ${hi ? "ring-loden shadow-[0_30px_60px_-30px_var(--loden)] ring-2" : "border-line border"}`}
-                    >
-                      {hi && <span className="bg-loden absolute -top-3 left-8 rounded-full px-3 py-1 text-xs font-semibold text-white">Empfohlen</span>}
-                      <p className={`${DISPLAY} text-xl font-bold tracking-tight`}>{p.name}</p>
-                      {p.description && <p className="text-muted mt-1 text-sm">{p.description}</p>}
-                      <p className="mt-6">
-                        {p.priceCents == null ? (
-                          <span className={`${DISPLAY} text-4xl font-extrabold tracking-tight`}>auf Anfrage</span>
-                        ) : (
-                          <>
-                            <span className={`${DISPLAY} text-5xl leading-none font-extrabold tracking-tight`}>
-                              {formatEur(p.priceCents / 100).replace(",00", "")}
-                            </span>
-                            <span className="text-muted"> / Jahr</span>
-                          </>
+                    <div key={p.id} className={cn("bg-paper flex flex-col rounded-lg border", hi ? "border-loden ring-loden ring-1" : "border-line")}>
+                      <header
+                        className={cn(
+                          "flex items-center justify-between gap-3 border-b px-6 py-3.5",
+                          hi ? "border-loden/30 bg-loden-soft rounded-t-lg" : "border-line",
                         )}
-                      </p>
-                      <ul className="mt-7 flex-1 space-y-3 text-[15px]">
-                        {[
-                          p.maxMembers ? `bis ${p.maxMembers} Mitglieder` : "unbegrenzt viele Mitglieder",
-                          p.maxUsers ? `${p.maxUsers} Vorstandszugänge` : "unbegrenzt viele Vorstandszugänge",
-                          p.modules.map((m) => MODULE_LABELS[m]).join(", "),
-                          "Eigene Adresse und Erscheinungsbild",
-                        ].map((line) => (
-                          <li key={line} className="flex gap-3">
-                            <Check className="text-loden mt-0.5 size-4 shrink-0" strokeWidth={3} aria-hidden /> {line}
-                          </li>
-                        ))}
-                      </ul>
-                      <a
-                        href={`/?paket=${p.id}#anfrage`}
-                        className={`mt-8 inline-flex h-11 items-center justify-center rounded-full px-5 font-semibold ${
-                          hi ? "bg-loden hover:bg-loden-strong text-white" : "border-line hover:border-loden border"
-                        }`}
                       >
-                        {p.name} anfragen
-                      </a>
+                        <p className="text-lg font-semibold">{p.name}</p>
+                        {hi && <span className={`${badge} bg-loden dark:text-paper text-white`}>Empfohlen</span>}
+                      </header>
+                      <div className="flex flex-1 flex-col p-6">
+                        {p.description && <p className="text-muted text-sm">{p.description}</p>}
+                        <p className="mt-4">
+                          {p.priceCents == null ? (
+                            <span className="text-[32px] leading-none font-semibold tracking-[-0.02em]">auf Anfrage</span>
+                          ) : (
+                            <>
+                              <span className="tabular text-[44px] leading-none font-semibold tracking-[-0.02em]">
+                                {formatEur(p.priceCents / 100).replace(",00", "")}
+                              </span>
+                              <span className="text-muted"> / Jahr</span>
+                            </>
+                          )}
+                        </p>
+                        <ul className="divide-line border-line mt-6 flex-1 divide-y border-t text-[15px]">
+                          {[
+                            p.maxMembers ? `bis ${p.maxMembers} Mitglieder` : "unbegrenzt viele Mitglieder",
+                            p.maxUsers ? `${p.maxUsers} Vorstandszugänge` : "unbegrenzt viele Vorstandszugänge",
+                            p.modules.map((m) => MODULE_LABELS[m]).join(", "),
+                            "Eigene Adresse und Erscheinungsbild",
+                          ].map((line) => (
+                            <li key={line} className="flex gap-3 py-2.5">
+                              <Check className="text-loden mt-1 size-4 shrink-0" strokeWidth={3} aria-hidden /> {line}
+                            </li>
+                          ))}
+                        </ul>
+                        <a href={`/?paket=${p.id}#anfrage`} className={cn(buttonClass(hi ? "primary" : "secondary"), "mt-6 h-11")}>
+                          {p.name} anfragen
+                        </a>
+                      </div>
                     </div>
                   );
                 })}
@@ -653,56 +655,56 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
         </section>
 
         {/* FAQ */}
-        <section id="fragen" className={`${SECTION} scroll-mt-16 py-20 lg:py-28`}>
-          <div className="grid gap-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
+        <section id="fragen" className={`${SECTION} scroll-mt-16 py-16 lg:py-24`}>
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
             <div>
               <h2 className={H2}>Häufige Fragen</h2>
-              <div className="mt-8 space-y-3">
+              <div className="border-line bg-surface divide-line mt-8 divide-y rounded-lg border">
                 {FAQ.map(([q, a]) => (
-                  <details key={q} className="border-line group rounded-2xl border px-6 py-4 open:bg-[var(--surface)]">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-medium">
+                  <details key={q} className="group px-5 py-4">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
                       {q}
-                      <span className="text-loden text-2xl transition-transform group-open:rotate-45" aria-hidden>
-                        +
-                      </span>
+                      <ChevronDown className="text-muted size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
                     </summary>
                     <p className="text-muted mt-3 max-w-2xl leading-relaxed">{a}</p>
                   </details>
                 ))}
               </div>
             </div>
-            <aside className="bg-loden-soft h-fit rounded-3xl p-8">
-              <span className="bg-paper text-loden flex size-11 items-center justify-center rounded-xl">
-                <BookOpen className="size-5" aria-hidden />
-              </span>
-              <h2 className={`${DISPLAY} mt-5 text-xl font-bold tracking-tight`}>Anleitungen für jede Aufgabe</h2>
-              <p className="text-muted mt-2 leading-relaxed">Schritt für Schritt und mit Bildern, für Vorstand und Mitglieder, öffentlich lesbar.</p>
-              <ul className="mt-5 space-y-2">
-                {(
-                  [
-                    ["erste-schritte", "Erste Schritte für den Vorstand"],
-                    ["mitglieder-importieren", "Mitgliederliste aus Excel übernehmen"],
-                    ["beitragsrechnungen", "Beiträge vorschreiben"],
-                    ["mitgliederbereich", "Was Mitglieder sehen"],
-                  ] as const
-                ).map(([slug, label]) => (
-                  <li key={slug}>
-                    <a href={wikiUrl(`/${slug}`)} className="text-loden underline-offset-4 hover:underline">
-                      {label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-              <a href={wikiUrl("/")} className="bg-loden hover:bg-loden-strong mt-6 inline-flex h-10 items-center rounded-full px-5 font-medium text-white">
-                Zur Hilfe
-              </a>
+            <aside className="border-line bg-surface h-fit rounded-lg border lg:mt-[4.4rem]">
+              <header className="border-line flex items-center gap-2.5 border-b px-5 py-3">
+                <BookOpen className="text-loden size-5" aria-hidden />
+                <h2 className="font-semibold">Anleitungen für jede Aufgabe</h2>
+              </header>
+              <div className="p-5">
+                <p className="text-muted leading-relaxed">Schritt für Schritt und mit Bildern, für Vorstand und Mitglieder, öffentlich lesbar.</p>
+                <ul className="divide-line border-line mt-4 divide-y border-y">
+                  {(
+                    [
+                      ["erste-schritte", "Erste Schritte für den Vorstand"],
+                      ["mitglieder-importieren", "Mitgliederliste aus Excel übernehmen"],
+                      ["beitragsrechnungen", "Beiträge vorschreiben"],
+                      ["mitgliederbereich", "Was Mitglieder sehen"],
+                    ] as const
+                  ).map(([slug, label]) => (
+                    <li key={slug} className="py-2.5">
+                      <a href={wikiUrl(`/${slug}`)} className={LINK}>
+                        {label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                <a href={wikiUrl("/")} className={cn(buttonClass("secondary"), "mt-5")}>
+                  Zur Hilfe
+                </a>
+              </div>
             </aside>
           </div>
         </section>
 
         {/* Inquiry + login, as the closing band */}
-        <section className={`${SECTION} pb-20 lg:pb-28`}>
-          <div className="bg-surface border-line grid grid-cols-1 gap-10 rounded-[2rem] border p-6 sm:p-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:p-14">
+        <section className="bg-surface border-line border-t">
+          <div className={`${SECTION} grid grid-cols-1 gap-10 py-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:py-24`}>
             <div id="anfrage" className="scroll-mt-24">
               <h2 className={H2}>Zugang für euren Verein anfragen</h2>
               <p className={`${LEAD} mb-8 max-w-xl`}>
@@ -710,19 +712,23 @@ export async function Landing({ notFound, planId }: { notFound?: boolean; planId
               </p>
               <InquiryForm token={formToken()} plans={plans.map((p) => ({ id: p.id, name: p.name }))} planId={planId} />
             </div>
-            <aside id="anmelden" className="border-line bg-paper h-fit scroll-mt-24 rounded-3xl border p-7">
-              <h2 className={`${DISPLAY} text-xl font-bold tracking-tight`}>Schon dabei?</h2>
-              <p className="text-muted mt-1 mb-5 text-sm">Gib die Adresse eures Vereins ein, wir bringen dich zur Anmeldung.</p>
-              <ClubFinderForm notFound={notFound} />
-              {settings.email && (
-                <p className="text-muted mt-6 text-sm">
-                  Fragen? Schreib an{" "}
-                  <a href={`mailto:${settings.email}`} className="text-loden hover:underline">
-                    {settings.email}
-                  </a>
-                  .
-                </p>
-              )}
+            <aside id="anmelden" className="border-line bg-paper h-fit scroll-mt-24 rounded-lg border">
+              <header className="border-line border-b px-5 py-3">
+                <h2 className="font-semibold">Schon dabei?</h2>
+              </header>
+              <div className="p-5">
+                <p className="text-muted mb-5 text-sm">Gib die Adresse eures Vereins ein, wir bringen dich zur Anmeldung.</p>
+                <ClubFinderForm notFound={notFound} />
+                {settings.email && (
+                  <p className="text-muted mt-6 text-sm">
+                    Fragen? Schreib an{" "}
+                    <a href={`mailto:${settings.email}`} className={LINK}>
+                      {settings.email}
+                    </a>
+                    .
+                  </p>
+                )}
+              </div>
             </aside>
           </div>
         </section>
