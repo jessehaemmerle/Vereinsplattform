@@ -167,6 +167,10 @@ model Club {
   features          ClubFeature[] @default([])
   /// text above the public membership application form
   joinIntro         String?
+  /// members get an e-mail from the club on their birthday
+  birthdayMails     Boolean       @default(false)
+  /// the club's own wording for that mail (placeholders as in mailings); unset: a standard greeting
+  birthdayText      String?
   createdAt         DateTime      @default(now())
 
   users            User[]
@@ -284,6 +288,8 @@ model Member {
   function          String?
   fee               Decimal      @default(0) @db.Decimal(10, 2)
   feePaidYear       Int?
+  /// year the birthday mail last went out, so it is sent once a year however often the job runs
+  birthdayMailYear  Int?
   /// personal calendar feed: stops working when the member leaves, shows only the events of their groups
   calendarToken     String       @unique @default(dbgenerated("gen_random_uuid()"))
   /// fee category; when set, fee follows the category amount

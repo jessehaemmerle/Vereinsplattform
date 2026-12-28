@@ -17,6 +17,16 @@ Unter **Einstellungen** verwaltet der Vereins-Admin die Grunddaten des Vereins u
 
 **Vereinsdaten speichern** übernimmt die Änderungen. Die Adresse des Vereins (Subdomain) ändert nur der Plattform-Betreiber.
 
+## Geburtstagsgrüße
+
+Mit dem Haken **Mitgliedern am Geburtstag automatisch per E-Mail gratulieren** unter **Einstellungen → Verein** schickt die Plattform jedem Mitglied am Morgen seines Geburtstags eine E-Mail im Namen eures Vereins, mit eurem Logo und euren Farben. Antworten gehen an eure Kontakt-E-Mail.
+
+- **Wer sie bekommt:** alle Mitglieder mit eingetragenem Geburtsdatum. Ausgetretene bekommen keine, ebenso Mitglieder, die in ihrem Profil **E-Mails vom Verein erhalten** ausgeschaltet haben.
+- **Wann:** am Geburtstag ab 7 Uhr, einmal im Jahr. Wer am 29. Februar geboren ist, bekommt den Gruß in anderen Jahren am 28. Februar.
+- **Text:** Ohne eigenen Text geht ein kurzer Standardgruß hinaus. Unter **Eigener Text** schreibt ihr euren eigenen; `{{vorname}}`, `{{nachname}}` und `{{verein}}` werden ersetzt. Das Alter kommt in der E-Mail nicht vor.
+
+Die Einstellung ist ausgeschaltet, bis ihr sie einschaltet. Unter **Zuletzt passiert** auf der Übersicht steht, an wie viele Mitglieder ein Gruß gegangen ist.
+
 ## Vorstand und Zugänge
 
 Hier siehst du alle Vorstandszugänge mit Rolle und ob sie die Zwei-Faktor-Anmeldung nutzen.

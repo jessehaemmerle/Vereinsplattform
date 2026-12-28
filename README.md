@@ -152,7 +152,7 @@ docker compose up -d --build
 
 **E-Mail ohne SMTP:** Sperrt der Hoster ausgehend die Mailports (25/465/587), geht der Versand auch über die HTTPS-Schnittstelle von [Lettermint](https://lettermint.co): `LETTERMINT_API_TOKEN` (Projekt-Token) und `MAIL_FROM` mit einer in Lettermint bestätigten Domain setzen, dann `docker compose up -d`. Prüfen unter *Plattform-Verwaltung → Rechtliches → Test-E-Mail*.
 
-**Push-Benachrichtigungen** brauchen keine Einrichtung: Das Schlüsselpaar (VAPID) entsteht beim ersten Gebrauch und liegt verschlüsselt mit `APP_SECRET` in der Datenbank. Wer es selbst vorgeben will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY`. Hintergrundjobs lassen sich mit `INVOICE_REMINDERS=off`, `LICENSE_REMINDERS=off`, `SHIFT_REMINDERS=off` und `FEE_YEAR_REMINDERS=off` abschalten.
+**Push-Benachrichtigungen** brauchen keine Einrichtung: Das Schlüsselpaar (VAPID) entsteht beim ersten Gebrauch und liegt verschlüsselt mit `APP_SECRET` in der Datenbank. Wer es selbst vorgeben will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY`. Hintergrundjobs lassen sich mit `INVOICE_REMINDERS=off`, `LICENSE_REMINDERS=off`, `SHIFT_REMINDERS=off`, `FEE_YEAR_REMINDERS=off` und `BIRTHDAY_MAILS=off` abschalten.
 
 ### Erste Schritte
 

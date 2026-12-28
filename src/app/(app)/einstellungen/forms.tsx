@@ -3,12 +3,22 @@
 import { ActionForm, Checkbox, FormGrid, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { changePassword, inviteUser, updateClub, updateFeatures, updateMfaPolicy, updateProfile } from "./actions";
 import { FEATURES } from "@/lib/features";
+import { DEFAULT_BIRTHDAY_TEXT } from "@/lib/birthday";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, STAFF_ROLES } from "@/lib/permissions";
 
 export function ClubForm({
   club,
 }: {
-  club: { name: string; email: string | null; address: string | null; iban: string | null; bankName: string | null; openingBalance: string };
+  club: {
+    name: string;
+    email: string | null;
+    address: string | null;
+    iban: string | null;
+    bankName: string | null;
+    openingBalance: string;
+    birthdayMails: boolean;
+    birthdayText: string | null;
+  };
 }) {
   return (
     <ActionForm action={updateClub}>
@@ -28,6 +38,23 @@ export function ClubForm({
           hint="Kassastand vor der ersten erfassten Buchung"
         />
       </FormGrid>
+      <fieldset className="border-line space-y-4 rounded-md border p-4">
+        <legend className="px-1 text-sm font-medium">Geburtstagsgrüße</legend>
+        <Checkbox
+          name="birthdayMails"
+          label="Mitgliedern am Geburtstag automatisch per E-Mail gratulieren"
+          hint="Die E-Mail geht am Morgen des Geburtstags im Namen des Vereins hinaus, an alle Mitglieder mit eingetragenem Geburtsdatum. Ausgetretene bekommen keine."
+          defaultChecked={club.birthdayMails}
+        />
+        <Textarea
+          label="Eigener Text (optional)"
+          name="birthdayText"
+          defaultValue={club.birthdayText ?? ""}
+          rows={7}
+          placeholder={DEFAULT_BIRTHDAY_TEXT}
+          hint="Leer lassen für den Standardtext. {{vorname}}, {{nachname}} und {{verein}} werden ersetzt."
+        />
+      </fieldset>
       <SubmitButton>Vereinsdaten speichern</SubmitButton>
     </ActionForm>
   );
