@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Member } from "@prisma/client";
-import { ActionForm, FormGrid, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
+import { ActionForm, Checkbox, FormGrid, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { LinkButton } from "@/components/ui/button";
 import { toDateInput } from "@/lib/format";
 import type { FormState } from "@/lib/form";
@@ -17,6 +17,7 @@ export function MemberForm({
   categories = [],
   groups = [],
   memberGroups = [],
+  birthdayMailsOn = false,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   member?: MemberData;
@@ -25,6 +26,8 @@ export function MemberForm({
   /** offered when the club uses groups */
   groups?: { id: string; name: string }[];
   memberGroups?: string[];
+  /** whether the club has switched its birthday greetings on (they need both) */
+  birthdayMailsOn?: boolean;
 }) {
   const [categoryId, setCategoryId] = useState(member?.feeCategoryId ?? "");
   const category = categories.find((c) => c.id === categoryId);
@@ -39,6 +42,17 @@ export function MemberForm({
           <Input label="Telefon" name="phone" defaultValue={member?.phone ?? ""} />
           <Input label="Geburtstag" name="birthday" type="date" defaultValue={toDateInput(member?.birthday)} />
         </FormGrid>
+        {/* the hint is part of the label: it must not contain the name of another field ("E-Mail") */}
+        <Checkbox
+          name="birthdayMail"
+          label="Geburtstagsmail versenden"
+          hint={
+            birthdayMailsOn
+              ? "Das Mitglied bekommt an seinem Geburtstag automatisch den Gruß des Vereins. Dafür muss das Geburtsdatum eingetragen sein."
+              : "Das Mitglied bekommt an seinem Geburtstag den Gruß des Vereins – sobald die Geburtstagsgrüße unter Einstellungen → Verein eingeschaltet sind. Dafür muss das Geburtsdatum eingetragen sein."
+          }
+          defaultChecked={member?.birthdayMail ?? false}
+        />
       </fieldset>
       <fieldset className="border-line space-y-5 border-t pt-5">
         <legend className="mb-3 font-semibold">Adresse</legend>

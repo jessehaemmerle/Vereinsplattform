@@ -80,6 +80,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                 ["Telefon", member.phone],
                 ["Adresse", address || null],
                 ["Geburtstag", member.birthday ? `${formatDate(member.birthday)} (${ageOn(member.birthday)} Jahre)` : null],
+                ["Geburtstagsmail", member.birthdayMail ? "wird gesendet" : "nein"],
                 ["Eingetreten", formatDate(member.joinedAt)],
                 ...(hasFeature(user.club, "GRUPPEN")
                   ? ([

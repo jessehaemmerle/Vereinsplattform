@@ -108,8 +108,11 @@ export async function saveTemplate(id: string | null, _: FormState, formData: Fo
     const parsed = templateSchema.safeParse(formObject(formData));
     if (!parsed.success) return fromZod(parsed.error);
     if (id) {
-      const { count } = await db.emailTemplate.updateMany({ where: { id, clubId: user.clubId }, data: parsed.data });
-      if (!count) return { error: "Vorlage nicht gefunden." };
+      const existing = await db.emailTemplate.findFirst({ where: { id, clubId: user.clubId }, select: { purpose: true, name: true } });
+      if (!existing) return { error: "Vorlage nicht gefunden." };
+      // a template with a fixed job keeps its name: the settings and the guide refer to it
+      const data = existing.purpose ? { ...parsed.data, name: existing.name } : parsed.data;
+      await db.emailTemplate.updateMany({ where: { id, clubId: user.clubId }, data });
     } else await db.emailTemplate.create({ data: { ...parsed.data, clubId: user.clubId } });
   } catch (e) {
     return handleError(e);
@@ -121,8 +124,9 @@ export async function saveTemplate(id: string | null, _: FormState, formData: Fo
 export async function deleteTemplate(formData: FormData) {
   await guarded(async () => {
     const user = await writer("mail:send", "KOMMUNIKATION");
-    await db.emailTemplate.deleteMany({ where: { id: String(formData.get("id")), clubId: user.clubId } });
-    await flash("Vorlage gelöscht.");
+    // templates the platform sends from (birthday greeting) stay
+    const { count } = await db.emailTemplate.deleteMany({ where: { id: String(formData.get("id")), clubId: user.clubId, purpose: null } });
+    await flash(count ? "Vorlage gelöscht." : "Diese Vorlage gehört fest zu den Geburtstagsgrüßen und lässt sich nicht löschen.", count ? "success" : "error");
   });
   redirect("/nachrichten");
 }

@@ -167,10 +167,9 @@ model Club {
   features          ClubFeature[] @default([])
   /// text above the public membership application form
   joinIntro         String?
-  /// members get an e-mail from the club on their birthday
+  /// Birthday greetings switched on for the club. A member gets one only if it is ticked for them too
+  /// (Member.birthdayMail); the wording is the club's template with the purpose BIRTHDAY.
   birthdayMails     Boolean       @default(false)
-  /// the club's own wording for that mail (placeholders as in mailings); unset: a standard greeting
-  birthdayText      String?
   createdAt         DateTime      @default(now())
 
   users            User[]
@@ -288,6 +287,8 @@ model Member {
   function          String?
   fee               Decimal      @default(0) @db.Decimal(10, 2)
   feePaidYear       Int?
+  /// "Geburtstagsmail versenden": ticked by the board when creating or editing the member
+  birthdayMail      Boolean      @default(false)
   /// year the birthday mail last went out, so it is sent once a year however often the job runs
   birthdayMailYear  Int?
   /// personal calendar feed: stops working when the member leaves, shows only the events of their groups
@@ -402,14 +403,22 @@ model Document {
   @@index([clubId, createdAt])
 }
 
+/// Templates the platform itself sends from (the others are picked by hand when writing a message).
+enum TemplatePurpose {
+  BIRTHDAY
+}
+
 model EmailTemplate {
-  id      String @id @default(cuid())
+  id      String           @id @default(cuid())
   clubId  String
-  club    Club   @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  club    Club             @relation(fields: [clubId], references: [id], onDelete: Cascade)
   name    String
   subject String
   body    String
+  /// set for a template with a fixed job, one per club: it cannot be deleted or renamed
+  purpose TemplatePurpose?
 
+  @@unique([clubId, purpose])
   @@index([clubId])
 }
 

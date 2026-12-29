@@ -19,13 +19,15 @@ Unter **Einstellungen** verwaltet der Vereins-Admin die Grunddaten des Vereins u
 
 ## Geburtstagsgrüße
 
-Mit dem Haken **Mitgliedern am Geburtstag automatisch per E-Mail gratulieren** unter **Einstellungen → Verein** schickt die Plattform jedem Mitglied am Morgen seines Geburtstags eine E-Mail im Namen eures Vereins, mit eurem Logo und euren Farben. Antworten gehen an eure Kontakt-E-Mail.
+Die Plattform kann Mitgliedern am Morgen ihres Geburtstags eine E-Mail im Namen eures Vereins schicken, mit eurem Logo und euren Farben. Antworten gehen an eure Kontakt-E-Mail. Dafür braucht es drei Dinge:
 
-- **Wer sie bekommt:** alle Mitglieder mit eingetragenem Geburtsdatum. Ausgetretene bekommen keine, ebenso Mitglieder, die in ihrem Profil **E-Mails vom Verein erhalten** ausgeschaltet haben.
-- **Wann:** am Geburtstag ab 7 Uhr, einmal im Jahr. Wer am 29. Februar geboren ist, bekommt den Gruß in anderen Jahren am 28. Februar.
-- **Text:** Ohne eigenen Text geht ein kurzer Standardgruß hinaus. Unter **Eigener Text** schreibt ihr euren eigenen; `{{vorname}}`, `{{nachname}}` und `{{verein}}` werden ersetzt. Das Alter kommt in der E-Mail nicht vor.
+1. **Einschalten:** Unter **Einstellungen → Verein** den Haken **Mitgliedern am Geburtstag automatisch per E-Mail gratulieren** setzen. Darunter steht, bei wie vielen Mitgliedern der Haken aus Schritt 2 gesetzt ist.
+2. **Mitglieder auswählen:** Beim [Anlegen oder Bearbeiten eines Mitglieds](/mitglieder-verwalten) den Haken **Geburtstagsmail versenden** setzen. Nur diese Mitglieder bekommen den Gruß, und nur, wenn ihr Geburtsdatum eingetragen ist.
+3. **Text:** Der Gruß ist die Vorlage **Geburtstagsgruß** unter [Nachrichten → Vorlagen](/rundschreiben-und-vorlagen). Sie ist von Anfang an mit einem kurzen Standardtext da; Betreff und Text könnt ihr dort ändern. `{{vorname}}`, `{{nachname}}` und `{{verein}}` werden ersetzt. Das Alter kommt nicht vor.
 
-Die Einstellung ist ausgeschaltet, bis ihr sie einschaltet. Unter **Zuletzt passiert** auf der Übersicht steht, an wie viele Mitglieder ein Gruß gegangen ist.
+Gesendet wird am Geburtstag ab 7 Uhr, einmal im Jahr. Wer am 29. Februar geboren ist, bekommt den Gruß in anderen Jahren am 28. Februar. Ausgetretene bekommen keinen, ebenso Mitglieder, die in ihrem Profil **E-Mails vom Verein erhalten** ausgeschaltet haben.
+
+Unter **Zuletzt passiert** auf der Übersicht steht, an wie viele Mitglieder ein Gruß gegangen ist.
 
 ## Vorstand und Zugänge
 

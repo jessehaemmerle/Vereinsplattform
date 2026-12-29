@@ -24,6 +24,7 @@ export default async function EditMemberPage({ params }: { params: Promise<{ id:
         memberGroups={member.groups.map((g) => g.groupId)}
         cancelHref={`/mitglieder/${member.id}`}
         categories={await feeCategoryOptions(user.clubId)}
+        birthdayMailsOn={user.club.birthdayMails}
       />
     </>
   );

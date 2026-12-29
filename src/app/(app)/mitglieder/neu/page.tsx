@@ -17,6 +17,7 @@ export default async function NewMemberPage() {
         cancelHref="/mitglieder"
         categories={await feeCategoryOptions(user.clubId)}
         groups={await groupOptions(user.club)}
+        birthdayMailsOn={user.club.birthdayMails}
       />
     </>
   );

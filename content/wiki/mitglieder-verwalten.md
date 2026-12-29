@@ -10,7 +10,7 @@ Unter **Mitglieder** steht eure komplette Mitgliederliste. Bearbeiten dürfen Ve
 ## Mitglied anlegen
 
 1. Klicke **Mitglied anlegen**.
-2. Fülle **Vorname**, **Nachname** und **E-Mail** aus – diese drei sind Pflicht. Telefon, Geburtstag und Adresse sind freiwillig.
+2. Fülle **Vorname**, **Nachname** und **E-Mail** aus – diese drei sind Pflicht. Telefon, Geburtstag und Adresse sind freiwillig. Mit dem Haken **Geburtstagsmail versenden** bekommt das Mitglied am Geburtstag den [Geburtstagsgruß](/vereinsdaten-und-zugaenge) eures Vereins, sofern ihr die Geburtstagsgrüße eingeschaltet habt und das Geburtsdatum eingetragen ist.
 3. Unter **Mitgliedschaft** wählst du den **Status**, eine **Funktion** (zum Beispiel Obfrau, Kassier, Trainer), das **Eintrittsdatum** und den **Jahresbeitrag (EUR)**. Trage `0` für beitragsfreie Mitglieder ein.
 4. Die **Interne Notiz** sieht nur der Vorstand.
 5. Klicke **Mitglied anlegen**.

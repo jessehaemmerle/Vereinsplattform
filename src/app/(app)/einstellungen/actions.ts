@@ -36,7 +36,6 @@ const clubSchema = z.object({
   bankName: zf.optText(100),
   openingBalance: z.preprocess((v) => (typeof v === "string" ? parseAmount(v) : v), z.number({ error: "Kein gültiger Betrag" })),
   birthdayMails: zf.checkbox(),
-  birthdayText: zf.optText(2000),
 });
 
 export async function updateClub(_: FormState, formData: FormData): Promise<FormState> {

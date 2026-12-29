@@ -1,6 +1,8 @@
 import { anniversary } from "@/lib/jubilees";
 
-/** What goes out when a club has not written its own greeting. Placeholders as in mailings. */
+/** The birthday template every club starts with; it is edited under "Nachrichten". Placeholders as in mailings. */
+export const BIRTHDAY_TEMPLATE_NAME = "Geburtstagsgruß";
+export const DEFAULT_BIRTHDAY_SUBJECT = "Alles Gute zum Geburtstag, {{vorname}}!";
 export const DEFAULT_BIRTHDAY_TEXT =
   "Hallo {{vorname}},\n\nalles Gute zum Geburtstag! Wir wünschen dir einen schönen Tag und ein gesundes, glückliches neues Lebensjahr.\n\nHerzliche Grüße\n{{verein}}";
 

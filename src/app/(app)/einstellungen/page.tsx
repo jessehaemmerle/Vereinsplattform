@@ -1,3 +1,4 @@
+import { ensureBirthdayTemplate } from "@/lib/birthday-template";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireClubUser } from "@/lib/auth";
@@ -43,7 +44,15 @@ export default async function SettingsPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         {manage && (
           <Panel title="Verein" className="lg:col-span-2">
-            <ClubForm club={{ ...club, openingBalance: club.openingBalance.toFixed(2).replace(".", ",") }} />
+            <ClubForm
+              club={{ ...club, openingBalance: club.openingBalance.toFixed(2).replace(".", ",") }}
+              birthdayTicked={await db.member.count({ where: { clubId: club.id, birthdayMail: true, status: { not: "AUSGETRETEN" } } })}
+              birthdayTemplateHref={
+                club.modules.includes("KOMMUNIKATION") && can(user.role, "mail:send")
+                  ? `/nachrichten/vorlagen/${(await ensureBirthdayTemplate(club.id)).id}`
+                  : null
+              }
+            />
           </Panel>
         )}
         {manage && (
