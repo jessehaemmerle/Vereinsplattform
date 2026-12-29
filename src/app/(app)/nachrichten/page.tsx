@@ -1,3 +1,4 @@
+import { ensureBirthdayTemplate } from "@/lib/birthday-template";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
@@ -20,6 +21,8 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   const user = await staff("mail:send", "KOMMUNIKATION");
   const { gruppe } = await searchParams;
   const groups = await groupOptions(user.club);
+  // the birthday greeting is a template every club has from the start
+  await ensureBirthdayTemplate(user.clubId);
   const [templates, log, counts] = await Promise.all([
     db.emailTemplate.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
     db.emailLog.findMany({ where: { clubId: user.clubId }, orderBy: { sentAt: "desc" }, take: 15 }),
@@ -62,6 +65,11 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                     <Link href={`/nachrichten/vorlagen/${t.id}`} className="hover:text-loden hover:underline">
                       {t.name}
                     </Link>
+                    {t.purpose === "BIRTHDAY" && (
+                      <span className="text-muted block text-sm">
+                        {user.club.birthdayMails ? "geht automatisch am Geburtstag hinaus" : "für die Geburtstagsgrüße (derzeit ausgeschaltet)"}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

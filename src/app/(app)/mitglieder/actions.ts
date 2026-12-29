@@ -62,7 +62,7 @@ export async function saveMember(memberId: string | null, _: FormState, formData
   let openLoans: string[] = [];
   try {
     const user = await writer("members:write", "MITGLIEDER");
-    const parsed = memberSchema.safeParse(formObject(formData));
+    const parsed = memberSchema.safeParse({ birthdayMail: "false", ...formObject(formData) });
     if (!parsed.success) return fromZod(parsed.error);
     const { sepaIban, sepaBic, sepaHolder, sepaMandateDate, ...rest } = parsed.data;
     const data: typeof rest & Prisma.MemberUncheckedUpdateInput = rest;

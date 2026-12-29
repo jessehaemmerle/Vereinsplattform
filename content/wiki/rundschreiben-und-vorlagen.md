@@ -44,6 +44,8 @@ Platzhalter in doppelten geschweiften Klammern werden für jede Person ersetzt:
 
 Wiederkehrende Texte wie Zahlungserinnerung oder Einladung zur Generalversammlung speicherst du unter **Vorlagen → Neu** mit Name, Betreff und Text. Beim Schreiben wählst du sie dann aus und passt sie bei Bedarf an.
 
+Die Vorlage **Geburtstagsgruß** ist von Anfang an da und hat eine feste Aufgabe: Sie geht automatisch an Mitglieder mit dem Haken **Geburtstagsmail versenden**, sobald euer Verein die [Geburtstagsgrüße](/vereinsdaten-und-zugaenge) eingeschaltet hat. Betreff und Text könnt ihr ändern; löschen und umbenennen lässt sie sich nicht.
+
 ## Einzelne Nachricht
 
 Eine E-Mail an nur ein Mitglied schickst du auf dessen Detailseite mit **Nachricht**.

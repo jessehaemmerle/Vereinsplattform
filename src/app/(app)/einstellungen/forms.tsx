@@ -3,11 +3,13 @@
 import { ActionForm, Checkbox, FormGrid, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { changePassword, inviteUser, updateClub, updateFeatures, updateMfaPolicy, updateProfile } from "./actions";
 import { FEATURES } from "@/lib/features";
-import { DEFAULT_BIRTHDAY_TEXT } from "@/lib/birthday";
+import Link from "next/link";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, STAFF_ROLES } from "@/lib/permissions";
 
 export function ClubForm({
   club,
+  birthdayTicked,
+  birthdayTemplateHref,
 }: {
   club: {
     name: string;
@@ -17,8 +19,11 @@ export function ClubForm({
     bankName: string | null;
     openingBalance: string;
     birthdayMails: boolean;
-    birthdayText: string | null;
   };
+  /** members the board ticked "Geburtstagsmail versenden" for */
+  birthdayTicked: number;
+  /** where the greeting is edited, if the club has the messages module */
+  birthdayTemplateHref: string | null;
 }) {
   return (
     <ActionForm action={updateClub}>
@@ -43,17 +48,27 @@ export function ClubForm({
         <Checkbox
           name="birthdayMails"
           label="Mitgliedern am Geburtstag automatisch per E-Mail gratulieren"
-          hint="Die E-Mail geht am Morgen des Geburtstags im Namen des Vereins hinaus, an alle Mitglieder mit eingetragenem Geburtsdatum. Ausgetretene bekommen keine."
+          hint="Die E-Mail geht am Morgen des Geburtstags im Namen des Vereins hinaus – an jene Mitglieder, bei denen „Geburtstagsmail versenden“ angehakt ist (Mitglied bearbeiten) und ein Geburtsdatum eingetragen ist."
           defaultChecked={club.birthdayMails}
         />
-        <Textarea
-          label="Eigener Text (optional)"
-          name="birthdayText"
-          defaultValue={club.birthdayText ?? ""}
-          rows={7}
-          placeholder={DEFAULT_BIRTHDAY_TEXT}
-          hint="Leer lassen für den Standardtext. {{vorname}}, {{nachname}} und {{verein}} werden ersetzt."
-        />
+        <p className="text-muted text-sm" data-testid="birthday-ticked">
+          {birthdayTicked === 0
+            ? "Bei noch keinem Mitglied ist „Geburtstagsmail versenden“ angehakt."
+            : birthdayTicked === 1
+              ? "Bei 1 Mitglied ist „Geburtstagsmail versenden“ angehakt."
+              : `Bei ${birthdayTicked} Mitgliedern ist „Geburtstagsmail versenden“ angehakt.`}{" "}
+          {birthdayTemplateHref ? (
+            <>
+              Den Text bearbeitest du unter{" "}
+              <Link href={birthdayTemplateHref} className="text-loden underline-offset-4 hover:underline">
+                Nachrichten → Vorlagen → Geburtstagsgruß
+              </Link>
+              .
+            </>
+          ) : (
+            "Es geht der Standardgruß hinaus."
+          )}
+        </p>
       </fieldset>
       <SubmitButton>Vereinsdaten speichern</SubmitButton>
     </ActionForm>

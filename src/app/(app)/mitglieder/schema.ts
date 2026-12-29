@@ -8,6 +8,7 @@ export const memberSchema = z.object({
   email: zf.email(),
   phone: zf.optText(50),
   birthday: zf.optDate(),
+  birthdayMail: zf.checkbox(),
   street: zf.optText(200),
   zip: zf.optText(20),
   city: zf.optText(120),
