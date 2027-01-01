@@ -24,6 +24,8 @@ jobs:
       UPLOAD_DIR: ./data/uploads
       DEFAULT_ADMIN_EMAIL: admin@example.com
       DEFAULT_ADMIN_PASSWORD: admin-passwort-123
+      # signing secret for the delivery-report webhook tests (no mail provider is involved)
+      LETTERMINT_WEBHOOK_SECRET: whsec_ci-only-0123456789
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -24,7 +24,16 @@ const RATE_LIMIT_PAUSE_MS = 3_000;
 
 export async function startMailing(
   club: Pick<Club, "id">,
-  input: { kind: MailingKind; subject: string; body: string; replyTo?: string | null; recipients: MailingRecipient[]; meetingId?: string },
+  input: {
+    kind: MailingKind;
+    subject: string;
+    body: string;
+    replyTo?: string | null;
+    recipients: MailingRecipient[];
+    meetingId?: string;
+    /** who sends it: gets the summary of mails that did not arrive */
+    senderId?: string | null;
+  },
 ): Promise<MailingOutcome> {
   // one line per member, even if a list names someone twice
   const recipients = [...new Map(input.recipients.map((r) => [r.memberId, r])).values()];
@@ -37,6 +46,7 @@ export async function startMailing(
         body: input.body,
         replyTo: input.replyTo ?? null,
         meetingId: input.meetingId ?? null,
+        senderId: input.senderId ?? null,
         total: recipients.length,
         recipients: 0,
         deliveries: { createMany: { data: recipients.map((r) => ({ memberId: r.memberId, email: r.email, name: r.name, values: r.values })) } },
@@ -53,12 +63,17 @@ export async function startMailing(
 }
 
 /** Sends again to everyone of this mailing who did not get it. Returns null if there is nobody. */
-export async function retryMailing(clubId: string, logId: string): Promise<MailingOutcome | null> {
+export async function retryMailing(clubId: string, logId: string, senderId?: string | null): Promise<MailingOutcome | null> {
   const log = await db.emailLog.findFirst({ where: { id: logId, clubId, body: { not: null } }, select: { id: true } });
   if (!log) return null;
   const count = await db.$transaction(async (tx) => {
-    const reset = await tx.emailDelivery.updateMany({ where: { logId, status: "FAILED" }, data: { status: "PENDING", error: null } });
-    if (reset.count) await tx.emailLog.update({ where: { id: logId }, data: { finishedAt: null } });
+    // a new attempt is a new mail: reports about the old one no longer belong to the line, and a new failure is reported again
+    const reset = await tx.emailDelivery.updateMany({
+      where: { logId, status: "FAILED" },
+      data: { status: "PENDING", error: null, providerId: null, bouncedAt: null, failureReportedAt: null },
+    });
+    // whoever sends again is told about what fails this time
+    if (reset.count) await tx.emailLog.update({ where: { id: logId }, data: { finishedAt: null, ...(senderId ? { senderId } : {}) } });
     return reset.count;
   });
   if (!count) return null;
@@ -122,10 +137,13 @@ export async function deliverMailing(logId: string) {
         text: fillPlaceholders(body, values),
         replyTo: log.replyTo ?? undefined,
         brand,
+        // handed back with the provider's delivery reports: names the line even before its id is noted here
+        metadata: { delivery: next.id, attempt: String(next.attempts + 1) },
       };
       let failure: unknown = null;
+      let providerId: string | null = null;
       try {
-        await sendWithPatience(mail);
+        providerId = await sendWithPatience(mail);
       } catch (error) {
         failure = error ?? new Error("Unbekannter Fehler");
         console.error(`[mail] Versand an ${email} fehlgeschlagen`, error);
@@ -133,9 +151,10 @@ export async function deliverMailing(logId: string) {
       // Kept apart from the sending: if only this note fails, the line stays "being sent" and ends as
       // "interrupted" – it is not marked as failed, which would invite sending the same mail again.
       const reason = failure instanceof Error ? failure.message : String(failure);
-      await db.emailDelivery.update({
-        where: { id: next.id },
-        data: failure ? { status: "FAILED", error: reason.slice(0, 300) } : { status: "SENT", sentAt: new Date(), error: null },
+      // only while the line is still "being sent": a delivery report that was faster than this note stays
+      await db.emailDelivery.updateMany({
+        where: { id: next.id, status: "SENDING" },
+        data: failure ? { status: "FAILED", error: reason.slice(0, 300) } : { status: "SENT", sentAt: new Date(), error: null, providerId },
       });
     }
   };
@@ -146,21 +165,26 @@ export async function deliverMailing(logId: string) {
 /** The mail provider asks for a pause (HTTP 429) when mails come too fast: wait and try once more before giving up. */
 async function sendWithPatience(mail: Parameters<typeof sendMail>[0]) {
   try {
-    await sendMail(mail);
+    return await sendMail(mail);
   } catch (error) {
     if ((error as { status?: number } | null)?.status !== 429) throw error;
     await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_PAUSE_MS));
-    await sendMail(mail);
+    return sendMail(mail);
   }
 }
 
-/** Writes the numbers of a mailing from its lines, and closes it once nothing is waiting any more. */
-async function settleMailing(logId: string) {
+/**
+ * Writes the numbers of a mailing from its lines, and closes it once nothing is waiting any more. Also called when
+ * a mail comes back later: the numbers change then, the time the mailing was finished does not.
+ */
+export async function settleMailing(logId: string) {
   const counts = await countByStatus(logId);
   const open = counts.PENDING + counts.SENDING;
+  const before = await db.emailLog.findUnique({ where: { id: logId }, select: { finishedAt: true } });
+  if (!before) return;
   const log = await db.emailLog.update({
     where: { id: logId },
-    data: { recipients: counts.SENT, failed: counts.FAILED, finishedAt: open ? null : new Date() },
+    data: { recipients: counts.SENT, failed: counts.FAILED, finishedAt: open ? null : (before.finishedAt ?? new Date()) },
   });
   if (!log.meetingId) return;
   // the meeting shows the numbers of its latest invitation: a retry of an older one must not overwrite them

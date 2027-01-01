@@ -98,6 +98,7 @@ export async function sendInvitation(meetingId: string, _: FormState, formData: 
     const members = await db.member.findMany({ where: { clubId: user.clubId, status: { in: parsed.data.statuses } } });
     if (!members.length) return { error: "In den gewählten Gruppen gibt es keine Mitglieder." };
     const result = await startMailing(user.club, {
+      senderId: user.id,
       kind: "MEETING",
       subject: parsed.data.subject,
       body: parsed.data.body,

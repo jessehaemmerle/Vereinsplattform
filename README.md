@@ -152,7 +152,16 @@ docker compose up -d --build
 
 **E-Mail ohne SMTP:** Sperrt der Hoster ausgehend die Mailports (25/465/587), geht der Versand auch über die HTTPS-Schnittstelle von [Lettermint](https://lettermint.co): `LETTERMINT_API_TOKEN` (Projekt-Token) und `MAIL_FROM` mit einer in Lettermint bestätigten Domain setzen, dann `docker compose up -d`. Prüfen unter *Plattform-Verwaltung → Rechtliches → Test-E-Mail*.
 
-**Push-Benachrichtigungen** brauchen keine Einrichtung: Das Schlüsselpaar (VAPID) entsteht beim ersten Gebrauch und liegt verschlüsselt mit `APP_SECRET` in der Datenbank. Wer es selbst vorgeben will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY`. Hintergrundjobs lassen sich mit `INVOICE_REMINDERS=off`, `LICENSE_REMINDERS=off`, `SHIFT_REMINDERS=off`, `FEE_YEAR_REMINDERS=off` und `BIRTHDAY_MAILS=off` abschalten.
+**Zustellberichte (Lettermint):** Kommt eine E-Mail eines Rundschreibens oder einer Einladung zurück (Adresse gibt es nicht, Postfach voll, Adresse gesperrt), steht das im Versandprotokoll des Vereins, und wer gesendet hat, bekommt je Versand eine E-Mail mit allen betroffenen Adressen. Dazu meldet Lettermint Rückläufer an die Plattform:
+
+1. In Lettermint **Webhooks → Create webhook**, Adresse `https://<BASE_DOMAIN>/api/webhooks/lettermint`.
+2. Unter **Settings → Events** einschalten: `message.hard_bounced`, `message.failed`, `message.suppressed`, `message.policy_rejected`.
+3. Das **Signing secret** (`whsec_…`) als `LETTERMINT_WEBHOOK_SECRET` in die `.env`, dann `docker compose up -d`.
+4. In Lettermint **Send test event**: Die Zustellung muss als erfolgreich erscheinen. Den Stand zeigt auch *Plattform-Verwaltung → Rechtliches → E-Mail-Versand*.
+
+Die Plattform nimmt nur Meldungen mit gültiger Signatur an. Die Sammel-Mail geht etwa zehn Minuten nach der letzten Meldung zu einem Versand hinaus; später eintreffende Rückläufer kommen als Nachtrag. Sperrt Lettermint eine Adresse nach einem Rückläufer, hebst du die Sperre dort unter *Suppressions* auf. Über SMTP gibt es keine Zustellberichte: Rückläufer gehen dort als E-Mail an die Absenderadresse.
+
+**Push-Benachrichtigungen** brauchen keine Einrichtung: Das Schlüsselpaar (VAPID) entsteht beim ersten Gebrauch und liegt verschlüsselt mit `APP_SECRET` in der Datenbank. Wer es selbst vorgeben will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY`. Hintergrundjobs lassen sich mit `INVOICE_REMINDERS=off`, `LICENSE_REMINDERS=off`, `SHIFT_REMINDERS=off`, `FEE_YEAR_REMINDERS=off`, `BIRTHDAY_MAILS=off` und `DELIVERY_REPORTS=off` abschalten.
 
 ### Erste Schritte
 

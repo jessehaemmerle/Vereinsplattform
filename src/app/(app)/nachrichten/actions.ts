@@ -44,6 +44,7 @@ export async function sendCircular(_: FormState, formData: FormData): Promise<Fo
     const members = await db.member.findMany({ where });
     if (!members.length) return { error: "Niemand entspricht der Auswahl." };
     const result = await startMailing(user.club, {
+      senderId: user.id,
       kind: "CIRCULAR",
       subject: parsed.data.subject,
       body: parsed.data.body,
@@ -87,7 +88,7 @@ export async function resendFailed(formData: FormData) {
   const id = String(formData.get("id"));
   await guarded(async () => {
     const user = await writer("mail:send");
-    const result = await retryMailing(user.clubId, id);
+    const result = await retryMailing(user.clubId, id, user.id);
     if (!result) {
       await flash("Bei diesem Versand ist niemand offen.", "error");
       return;

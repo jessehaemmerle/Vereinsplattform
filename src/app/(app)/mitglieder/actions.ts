@@ -344,6 +344,7 @@ export async function messageMember(memberId: string, _: FormState, formData: Fo
     const values = { vorname: member.firstName, nachname: member.lastName, verein: user.club.name };
     // through the same log as a circular: the list of messages shows it, and a failed one can be sent again from there
     const result = await startMailing(user.club, {
+      senderId: user.id,
       kind: "SINGLE",
       subject: parsed.data.subject,
       body: parsed.data.body,

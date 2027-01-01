@@ -23,4 +23,7 @@ export const MAILING_KIND_LABELS = {
   SINGLE: "Nachricht an ein Mitglied",
 } as const;
 
+/** A mail the provider took and that came back afterwards (the line is "failed" then). */
+export const BOUNCED_LABEL = "Nicht zustellbar";
+
 export const DELIVERY_LABELS = { PENDING: "Wartet", SENDING: "Wird gesendet", SENT: "Gesendet", FAILED: "Fehlgeschlagen" } as const;

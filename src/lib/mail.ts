@@ -90,8 +90,9 @@ async function sendViaLettermint(message: {
   html: string;
   replyTo?: string;
   attachments?: Mail["attachments"];
+  metadata?: Mail["metadata"];
 }) {
-  await lettermint("/send", {
+  const res = await lettermint("/send", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -102,6 +103,8 @@ async function sendViaLettermint(message: {
       html: message.html,
       ...(message.replyTo ? { reply_to: [message.replyTo] } : {}),
       ...(process.env.LETTERMINT_ROUTE ? { route: process.env.LETTERMINT_ROUTE } : {}),
+      // comes back with every delivery report of this mail (not added to the mail itself)
+      ...(message.metadata ? { metadata: message.metadata } : {}),
       ...(message.attachments?.length
         ? {
             attachments: message.attachments.map((a) => ({
@@ -113,10 +116,22 @@ async function sendViaLettermint(message: {
         : {}),
     }),
   });
+  // the id under which later delivery reports name this mail
+  const answer = (await res.json().catch(() => null)) as { message_id?: unknown } | null;
+  return typeof answer?.message_id === "string" ? answer.message_id : null;
 }
 
 export function mailConfigured() {
   return !!lettermintToken() || !!process.env.SMTP_HOST;
+}
+
+/** Signing secret of the Lettermint webhook that reports mails which did not arrive. */
+export const deliveryReportSecret = () => process.env.LETTERMINT_WEBHOOK_SECRET?.trim() || null;
+
+/** How this server learns about mails that came back: "webhook" (Lettermint reports them), "missing" (Lettermint without the webhook), or "none" (SMTP or no mail server: bounces go to the sender address). */
+export function deliveryReports(): "webhook" | "missing" | "none" {
+  if (!lettermintToken()) return "none";
+  return deliveryReportSecret() ? "webhook" : "missing";
 }
 
 /** Per-club look of outgoing mail (white label). */
@@ -129,6 +144,8 @@ export type Mail = {
   replyTo?: string | null;
   brand?: MailBrand | null;
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  /** short values the mail provider hands back with its delivery reports (Lettermint only) */
+  metadata?: Record<string, string>;
 };
 
 const PLATFORM_NAME = platformName();
@@ -142,14 +159,15 @@ export function fromHeader(brand?: MailBrand | null) {
   return `"${name}" <${address}>`;
 }
 
-export async function sendMail(mail: Mail) {
+/** Sends one mail. Returns the provider's id of it where there is one (Lettermint), for its delivery reports. */
+export async function sendMail(mail: Mail): Promise<string | null> {
   if (!mailConfigured()) {
     // Without a mail server nothing can fail. This reserved address lets tests and local trials see a failed delivery.
     if (mail.to.endsWith("@fehler.invalid")) throw new Error("550 Postfach nicht gefunden (Test-Adresse fehler.invalid)");
     // the body may contain password links – only print it during local development
     const body = process.env.NODE_ENV === "production" ? "" : `\n${mail.text}`;
     console.warn(`[mail] SMTP nicht konfiguriert – E-Mail an ${mail.to} nicht gesendet: ${mail.subject}${body}`);
-    return;
+    return null;
   }
   const message = {
     from: fromHeader(mail.brand),
@@ -160,8 +178,9 @@ export async function sendMail(mail: Mail) {
     replyTo: mail.replyTo ?? mail.brand?.replyTo ?? undefined,
     attachments: mail.attachments,
   };
-  if (lettermintToken()) await sendViaLettermint(message);
-  else await getTransporter().sendMail(message);
+  if (lettermintToken()) return sendViaLettermint({ ...message, metadata: mail.metadata });
+  await getTransporter().sendMail(message);
+  return null;
 }
 
 /**

@@ -165,6 +165,7 @@ export async function inviteToEvent(eventId: string, _: FormState, formData: For
     if (!members.length) return { error: "In den gewählten Gruppen gibt es keine Mitglieder." };
     const extra = { termin: event.title, datum: formatDateTime(event.startsAt), ort: event.location ?? "" };
     const result = await startMailing(user.club, {
+      senderId: user.id,
       kind: "EVENT",
       subject: parsed.data.subject,
       body: parsed.data.body,
