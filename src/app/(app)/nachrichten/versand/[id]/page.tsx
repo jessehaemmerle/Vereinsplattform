@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { staff } from "@/lib/guard";
 import { can } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/format";
-import { DELIVERY_LABELS, MAILING_KIND_LABELS } from "@/lib/mailing-text";
+import { deliveryReports } from "@/lib/mail";
+import { BOUNCED_LABEL, DELIVERY_LABELS, MAILING_KIND_LABELS } from "@/lib/mailing-text";
 import { LinkButton } from "@/components/ui/button";
 import { ActionButton } from "@/components/ui/confirm-form";
 import { Badge, Dl, Notice, PageHeader, Panel, Table, Td } from "@/components/ui/misc";
@@ -24,6 +25,9 @@ export default async function MailingPage({ params }: { params: Promise<{ id: st
   if (!log) notFound();
   const deliveries = [...log.deliveries].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
   const failed = deliveries.filter((d) => d.status === "FAILED").length;
+  // came back after the mail provider had taken them
+  const bounced = deliveries.filter((d) => d.status === "FAILED" && d.bouncedAt).length;
+  const reports = deliveryReports();
   const open = deliveries.filter((d) => d.status === "PENDING" || d.status === "SENDING").length;
   const running = log.body !== null && !log.finishedAt;
   const back = user.club.modules.includes("KOMMUNIKATION") ? "/nachrichten" : log.meetingId ? `/versammlungen/${log.meetingId}` : "/dashboard";
@@ -55,8 +59,9 @@ export default async function MailingPage({ params }: { params: Promise<{ id: st
               {failed > 0 && !running && (
                 <div className="mb-4 space-y-3">
                   <Notice tone="warn">
-                    {failed === 1 ? "Eine E-Mail ist" : `${failed} E-Mails sind`} nicht hinausgegangen. Stimmt eine Adresse nicht, korrigiere sie zuerst beim
-                    Mitglied: der neue Versuch nimmt die aktuelle Adresse.
+                    {failed === 1 ? "Eine E-Mail ist" : `${failed} E-Mails sind`} {bounced === failed ? "nicht angekommen" : "nicht hinausgegangen"}
+                    {bounced > 0 && bounced < failed ? ` (${bounced} davon ${bounced === 1 ? "kam" : "kamen"} zurück)` : ""}. Stimmt eine Adresse nicht,
+                    korrigiere sie zuerst beim Mitglied: der neue Versuch nimmt die aktuelle Adresse.
                   </Notice>
                   {can(user.role, "mail:send") && (
                     <ActionButton
@@ -75,7 +80,7 @@ export default async function MailingPage({ params }: { params: Promise<{ id: st
                     <Td>{d.name}</Td>
                     <Td className="break-all">{d.email}</Td>
                     <Td>
-                      <Badge tone={TONES[d.status]}>{DELIVERY_LABELS[d.status]}</Badge>
+                      <Badge tone={TONES[d.status]}>{d.status === "FAILED" && d.bouncedAt ? BOUNCED_LABEL : DELIVERY_LABELS[d.status]}</Badge>
                       {d.status === "FAILED" && d.error && <p className="text-muted mt-1 text-xs break-words">{d.error}</p>}
                       {d.status === "SENT" && d.attempts > 1 && <p className="text-muted mt-1 text-xs">im {d.attempts}. Versuch</p>}
                     </Td>
@@ -97,7 +102,9 @@ export default async function MailingPage({ params }: { params: Promise<{ id: st
               ]}
             />
             <p className="text-muted mt-3 text-xs">
-              „Gesendet“ heißt: an den Mail-Server übergeben. Ob die Nachricht im Postfach ankam oder im Spam landete, sieht die Plattform nicht.
+              {reports === "webhook"
+                ? "„Gesendet“ heißt: an den Mail-Dienst übergeben. Meldet er danach, dass eine Adresse nicht erreichbar ist, steht das hier, und wer gesendet hat, bekommt eine E-Mail mit allen Betroffenen. Ob eine Nachricht im Spam landete, sieht die Plattform nicht."
+                : "„Gesendet“ heißt: an den Mail-Server übergeben. Ob die Nachricht im Postfach ankam oder im Spam landete, sieht die Plattform nicht."}
             </p>
           </Panel>
           {log.body !== null && (

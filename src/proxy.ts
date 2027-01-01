@@ -9,7 +9,8 @@ import { tenantCache, type TenantLookup } from "@/lib/tenant-cache";
  *  - unknown club subdomains → 404, renamed ones → redirect to the new subdomain (90 days)
  *  - platform pages only on admin.<domain>, club pages only on <club>.<domain>
  */
-const ALWAYS = /^\/(api\/health|api\/tls-check)(\/|$)/;
+// reachable on every host and without a session: health checks, and the mail provider's delivery reports (signed)
+const ALWAYS = /^\/(api\/health|api\/tls-check|api\/webhooks)(\/|$)/;
 const SHARED = /^\/(login|passwort|passwort-vergessen|sicherheit|api\/branding|api\/rechnungen)(\/|$)/;
 /** Public pages on the bare domain: landing page, legal pages and their static images. */
 const ROOT_PAGES = /^\/(|impressum|datenschutz|nutzungsbedingungen|auftragsverarbeitung|nicht-gefunden)$|^\/landing\//;

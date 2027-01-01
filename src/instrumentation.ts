@@ -73,6 +73,17 @@ export async function register() {
     setInterval(run, 5 * 60_000).unref();
   }
 
+  // Mails that did not arrive: one summary per mailing to whoever sent it, once the reports have settled.
+  if (process.env.DELIVERY_REPORTS !== "off") {
+    const { sendFailureReports } = await import("@/lib/delivery-reports");
+    const run = () =>
+      sendFailureReports()
+        .then((n) => n && console.info(`[mail] ${n} Zustellberichte an Absender versendet`))
+        .catch((e) => console.error("[mail] Zustellberichte fehlgeschlagen", e));
+    setTimeout(run, 150_000).unref();
+    setInterval(run, 5 * 60_000).unref();
+  }
+
   // Expired sessions and used-up links: once a day.
   {
     const { cleanupExpired } = await import("@/lib/cleanup");

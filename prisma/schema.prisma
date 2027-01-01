@@ -230,6 +230,7 @@ model User {
   tokens            Token[]
   documents         Document[]
   activities        Activity[]
+  mailings          EmailLog[]
 
   @@unique([clubId, email])
   @@index([email])
@@ -457,6 +458,9 @@ model EmailLog {
   finishedAt DateTime?
   /// meeting whose invitation this is: its count follows the mailing
   meetingId  String?
+  /// who sent it: gets the summary of mails that could not be delivered
+  senderId   String?
+  sender     User?           @relation(fields: [senderId], references: [id], onDelete: SetNull)
   deliveries EmailDelivery[]
 
   @@index([clubId, sentAt])
@@ -465,24 +469,32 @@ model EmailLog {
 /// One recipient of a mailing. Deleting the member deletes the line (it holds the address); the numbers on the
 /// mailing are counted from the lines again with the next attempt.
 model EmailDelivery {
-  id        String         @id @default(cuid())
-  logId     String
-  log       EmailLog       @relation(fields: [logId], references: [id], onDelete: Cascade)
-  memberId  String
-  member    Member         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  id                String         @id @default(cuid())
+  logId             String
+  log               EmailLog       @relation(fields: [logId], references: [id], onDelete: Cascade)
+  memberId          String
+  member            Member         @relation(fields: [memberId], references: [id], onDelete: Cascade)
   /// address the mail went to (a retry uses the member's address of that moment)
-  email     String
-  name      String
+  email             String
+  name              String
   /// values for the placeholders of this recipient
-  values    Json
-  status    DeliveryStatus @default(PENDING)
-  error     String?
-  attempts  Int            @default(0)
-  sentAt    DateTime?
-  updatedAt DateTime       @updatedAt
+  values            Json
+  status            DeliveryStatus @default(PENDING)
+  error             String?
+  attempts          Int            @default(0)
+  sentAt            DateTime?
+  updatedAt         DateTime       @updatedAt
+  /// id the mail provider gave this mail: its later delivery reports (webhook) name it
+  providerId        String?
+  /// set when the provider reported afterwards that the mail did not arrive (status is FAILED then)
+  bouncedAt         DateTime?
+  /// when this failure was put into a summary for the sender; null: still to be reported
+  failureReportedAt DateTime?
 
   @@index([logId, status])
   @@index([memberId])
+  @@index([providerId])
+  @@index([status, failureReportedAt])
 }
 
 model LicensePlan {
